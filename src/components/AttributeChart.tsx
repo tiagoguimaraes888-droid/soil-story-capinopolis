@@ -1,4 +1,4 @@
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LabelList } from 'recharts';
 
 interface Attribute {
   key: string;
@@ -100,7 +100,9 @@ export function AttributeChart({ attribute, data, years }: AttributeChartProps) 
             strokeWidth={2.5}
             fill={`url(#grad-${attribute.key})`}
             name="Média"
-          />
+          >
+            <LabelList dataKey="media" position="top" fontSize={9} fill="hsl(142, 40%, 30%)" offset={8} />
+          </Area>
           <Area 
             type="monotone" 
             dataKey="min" 
