@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { loadSoilData, SoilRecord, getProducers, getYearsForProducer, getDepthLayers, SOIL_ATTRIBUTES, sortYears, getUniqueValues } from '@/lib/parseXlsx';
+import { useCallback } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AttributeChart } from '@/components/AttributeChart';
@@ -11,6 +12,7 @@ export function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [selectedProdutor, setSelectedProdutor] = useState<string>('');
   const [selectedDepth, setSelectedDepth] = useState<string>('');
+  const [selectedFazenda, setSelectedFazenda] = useState<string>('todas');
 
   useEffect(() => {
     loadSoilData().then(records => {
@@ -37,14 +39,123 @@ export function Dashboard() {
   }, [depthLayers]);
 
   const filteredData = useMemo(() => {
-    return data.filter(r => r.produtor === selectedProdutor && r.operacao === selectedDepth);
-  }, [data, selectedProdutor, selectedDepth]);
+    let result = data.filter(r => r.produtor === selectedProdutor && r.operacao === selectedDepth);
+    if (selectedFazenda !== 'todas') {
+      result = result.filter(r => r.fazenda === selectedFazenda);
+    }
+    return result;
+  }, [data, selectedProdutor, selectedDepth, selectedFazenda]);
 
   const years = useMemo(() => {
     return sortYears(getUniqueValues(filteredData, 'ano'));
   }, [filteredData]);
 
-  const fazendas = useMemo(() => getUniqueValues(filteredData, 'fazenda'), [filteredData]);
+  const fazendas = useMemo(() => {
+    const filtered = data.filter(r => r.produtor === selectedProdutor && r.operacao === selectedDepth);
+    return getUniqueValues(filtered, 'fazenda');
+  }, [data, selectedProdutor, selectedDepth]);
+
+  // Reset fazenda when producer or depth changes
+  useEffect(() => {
+    setSelectedFazenda('todas');
+  }, [selectedProdutor, selectedDepth]);
+
+  // Aggregation for cross-depth Gesso tab (needs 20-40 enxofre + 0-20 calcário)
+  const gessoAggregates = useMemo(() => {
+    const calcarioAttrs = ['ctc', 'ph', 'v', 'm', 'ca_mg', 'ca_t', 'mg_t', 'calcio', 'magnesio', 'h_al'];
+    let data020 = data.filter(r => r.produtor === selectedProdutor && r.operacao.includes('0-20'));
+    let data2040 = data.filter(r => r.produtor === selectedProdutor && r.operacao.includes('20-40'));
+    if (selectedFazenda !== 'todas') {
+      data020 = data020.filter(r => r.fazenda === selectedFazenda);
+      data2040 = data2040.filter(r => r.fazenda === selectedFazenda);
+    }
+
+    const byYear020: Record<string, SoilRecord[]> = {};
+    data020.forEach(r => { if (!byYear020[r.ano]) byYear020[r.ano] = []; byYear020[r.ano].push(r); });
+    const byYear2040: Record<string, SoilRecord[]> = {};
+    data2040.forEach(r => { if (!byYear2040[r.ano]) byYear2040[r.ano] = []; byYear2040[r.ano].push(r); });
+
+    const allYears = [...new Set([...Object.keys(byYear020), ...Object.keys(byYear2040)])];
+    return sortYears(allYears).map(ano => {
+      const r020 = byYear020[ano] || [];
+      const r2040 = byYear2040[ano] || [];
+      const avg = (records: SoilRecord[], key: keyof SoilRecord) => {
+        const vals = records.map(r => Number(r[key])).filter(v => v > 0);
+        return vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+      };
+      const minFn = (records: SoilRecord[], key: keyof SoilRecord) => {
+        const vals = records.map(r => Number(r[key])).filter(v => v > 0);
+        return vals.length > 0 ? Math.min(...vals) : 0;
+      };
+      const maxFn = (records: SoilRecord[], key: keyof SoilRecord) => {
+        const vals = records.map(r => Number(r[key])).filter(v => v > 0);
+        return vals.length > 0 ? Math.max(...vals) : 0;
+      };
+
+      const result: Record<string, any> = { ano };
+      // Calcário attrs from 0-20
+      calcarioAttrs.forEach(attrKey => {
+        const attr = SOIL_ATTRIBUTES.find(a => a.key === attrKey);
+        if (attr) {
+          result[`${attrKey}_media`] = avg(r020, attr.mediaKey as keyof SoilRecord);
+          result[`${attrKey}_min`] = minFn(r020, attr.minKey as keyof SoilRecord);
+          result[`${attrKey}_max`] = maxFn(r020, attr.maxKey as keyof SoilRecord);
+        }
+      });
+      // Enxofre from 20-40
+      result['enxofre_media'] = avg(r2040, 'enxofre_media');
+      result['enxofre_min'] = minFn(r2040, 'enxofre_min');
+      result['enxofre_max'] = maxFn(r2040, 'enxofre_max');
+      return result;
+    });
+  }, [data, selectedProdutor, selectedFazenda]);
+
+  // Aggregation for Adubação tab (K from both depths)
+  const adubacaoAggregates = useMemo(() => {
+    let data020 = data.filter(r => r.produtor === selectedProdutor && r.operacao.includes('0-20'));
+    let data2040 = data.filter(r => r.produtor === selectedProdutor && r.operacao.includes('20-40'));
+    if (selectedFazenda !== 'todas') {
+      data020 = data020.filter(r => r.fazenda === selectedFazenda);
+      data2040 = data2040.filter(r => r.fazenda === selectedFazenda);
+    }
+
+    const byYear020: Record<string, SoilRecord[]> = {};
+    data020.forEach(r => { if (!byYear020[r.ano]) byYear020[r.ano] = []; byYear020[r.ano].push(r); });
+    const byYear2040: Record<string, SoilRecord[]> = {};
+    data2040.forEach(r => { if (!byYear2040[r.ano]) byYear2040[r.ano] = []; byYear2040[r.ano].push(r); });
+
+    const allYears = [...new Set([...Object.keys(byYear020), ...Object.keys(byYear2040)])];
+    return sortYears(allYears).map(ano => {
+      const r020 = byYear020[ano] || [];
+      const r2040 = byYear2040[ano] || [];
+      const avg = (records: SoilRecord[], key: keyof SoilRecord) => {
+        const vals = records.map(r => Number(r[key])).filter(v => v > 0);
+        return vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+      };
+      const minFn = (records: SoilRecord[], key: keyof SoilRecord) => {
+        const vals = records.map(r => Number(r[key])).filter(v => v > 0);
+        return vals.length > 0 ? Math.min(...vals) : 0;
+      };
+      const maxFn = (records: SoilRecord[], key: keyof SoilRecord) => {
+        const vals = records.map(r => Number(r[key])).filter(v => v > 0);
+        return vals.length > 0 ? Math.max(...vals) : 0;
+      };
+
+      return {
+        ano,
+        // P (0-20)
+        p_media: avg(r020, 'p_media'), p_min: minFn(r020, 'p_min'), p_max: maxFn(r020, 'p_max'),
+        // K mg/dm³ (0-20)
+        k_mg_020_media: avg(r020, 'k_mg_media'), k_mg_020_min: minFn(r020, 'k_mg_min'), k_mg_020_max: maxFn(r020, 'k_mg_max'),
+        // K/T (0-20)
+        k_t_020_media: avg(r020, 'k_t_media'), k_t_020_min: minFn(r020, 'k_t_min'), k_t_020_max: maxFn(r020, 'k_t_max'),
+        // K mg/dm³ (20-40)
+        k_mg_2040_media: avg(r2040, 'k_mg_media'), k_mg_2040_min: minFn(r2040, 'k_mg_min'), k_mg_2040_max: maxFn(r2040, 'k_mg_max'),
+        // K/T (20-40)
+        k_t_2040_media: avg(r2040, 'k_t_media'), k_t_2040_min: minFn(r2040, 'k_t_min'), k_t_2040_max: maxFn(r2040, 'k_t_max'),
+      };
+    });
+  }, [data, selectedProdutor, selectedFazenda]);
 
   // Aggregate data by year (totals/averages across all fields)
   const yearlyAggregates = useMemo(() => {
@@ -134,6 +245,17 @@ export function Dashboard() {
                   ))}
                 </SelectContent>
               </Select>
+              <Select value={selectedFazenda} onValueChange={setSelectedFazenda}>
+                <SelectTrigger className="w-[220px] bg-background">
+                  <SelectValue placeholder="Fazenda" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todas">Todas as Fazendas</SelectItem>
+                  {fazendas.map(f => (
+                    <SelectItem key={f} value={f}>{f}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
         </div>
@@ -165,9 +287,9 @@ export function Dashboard() {
           <Tabs defaultValue="overview" className="space-y-4">
             <TabsList className="bg-muted">
               <TabsTrigger value="overview">Visão Geral</TabsTrigger>
-              <TabsTrigger value="nutrients">Nutrientes</TabsTrigger>
-              <TabsTrigger value="acidity">Acidez</TabsTrigger>
-              <TabsTrigger value="ratios">Relações</TabsTrigger>
+              <TabsTrigger value="calcario">Calcário</TabsTrigger>
+              <TabsTrigger value="gesso">Gesso</TabsTrigger>
+              <TabsTrigger value="adubacao">Adubação</TabsTrigger>
             </TabsList>
 
             <TabsContent value="overview" className="space-y-4">
@@ -183,9 +305,9 @@ export function Dashboard() {
               </div>
             </TabsContent>
 
-            <TabsContent value="nutrients" className="space-y-4">
+            <TabsContent value="calcario" className="space-y-4">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {SOIL_ATTRIBUTES.filter(a => ['k_mg', 'p', 'calcio', 'magnesio'].includes(a.key)).map(attr => (
+                {SOIL_ATTRIBUTES.filter(a => ['ctc', 'ph', 'v', 'm', 'ca_mg', 'ca_t', 'mg_t', 'calcio', 'magnesio', 'h_al'].includes(a.key)).map(attr => (
                   <AttributeChart
                     key={attr.key}
                     attribute={attr}
@@ -196,29 +318,47 @@ export function Dashboard() {
               </div>
             </TabsContent>
 
-            <TabsContent value="acidity" className="space-y-4">
+            <TabsContent value="gesso" className="space-y-4">
+              <p className="text-xs text-muted-foreground">Enxofre (20-40cm) + Atributos de Calcário (0-20cm)</p>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {SOIL_ATTRIBUTES.filter(a => ['ph', 'v', 'm', 'ctc'].includes(a.key)).map(attr => (
+                {SOIL_ATTRIBUTES.filter(a => ['enxofre', 'ctc', 'ph', 'v', 'm', 'ca_mg', 'ca_t', 'mg_t', 'calcio', 'magnesio', 'h_al'].includes(a.key)).map(attr => (
                   <AttributeChart
                     key={attr.key}
                     attribute={attr}
-                    data={yearlyAggregates}
+                    data={gessoAggregates}
                     years={years}
                   />
                 ))}
               </div>
             </TabsContent>
 
-            <TabsContent value="ratios" className="space-y-4">
+            <TabsContent value="adubacao" className="space-y-4">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {SOIL_ATTRIBUTES.filter(a => ['ca_t', 'mg_t', 'k_t', 'ca_mg'].includes(a.key)).map(attr => (
-                  <AttributeChart
-                    key={attr.key}
-                    attribute={attr}
-                    data={yearlyAggregates}
-                    years={years}
-                  />
-                ))}
+                <AttributeChart
+                  attribute={{ key: 'p', label: 'P resina (P₂O₅)', unit: 'mg/dm³', mediaKey: 'p_media', minKey: 'p_min', maxKey: 'p_max' }}
+                  data={adubacaoAggregates}
+                  years={years}
+                />
+                <AttributeChart
+                  attribute={{ key: 'k_mg_020', label: 'K mg/dm³ (0-20cm)', unit: 'mg/dm³', mediaKey: 'k_mg_020_media', minKey: 'k_mg_020_min', maxKey: 'k_mg_020_max' }}
+                  data={adubacaoAggregates}
+                  years={years}
+                />
+                <AttributeChart
+                  attribute={{ key: 'k_t_020', label: 'K/T (0-20cm)', unit: '%', mediaKey: 'k_t_020_media', minKey: 'k_t_020_min', maxKey: 'k_t_020_max' }}
+                  data={adubacaoAggregates}
+                  years={years}
+                />
+                <AttributeChart
+                  attribute={{ key: 'k_mg_2040', label: 'K mg/dm³ (20-40cm)', unit: 'mg/dm³', mediaKey: 'k_mg_2040_media', minKey: 'k_mg_2040_min', maxKey: 'k_mg_2040_max' }}
+                  data={adubacaoAggregates}
+                  years={years}
+                />
+                <AttributeChart
+                  attribute={{ key: 'k_t_2040', label: 'K/T (20-40cm)', unit: '%', mediaKey: 'k_t_2040_media', minKey: 'k_t_2040_min', maxKey: 'k_t_2040_max' }}
+                  data={adubacaoAggregates}
+                  years={years}
+                />
               </div>
             </TabsContent>
           </Tabs>

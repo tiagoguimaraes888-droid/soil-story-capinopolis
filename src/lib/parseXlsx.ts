@@ -42,6 +42,12 @@ export interface SoilRecord {
   magnesio_media: number;
   magnesio_min: number;
   magnesio_max: number;
+  h_al_media: number;
+  h_al_min: number;
+  h_al_max: number;
+  enxofre_media: number;
+  enxofre_min: number;
+  enxofre_max: number;
 }
 
 export const SOIL_ATTRIBUTES = [
@@ -57,6 +63,8 @@ export const SOIL_ATTRIBUTES = [
   { key: 'ca_mg', label: 'Ca/Mg', unit: '', mediaKey: 'ca_mg_media', minKey: 'ca_mg_min', maxKey: 'ca_mg_max' },
   { key: 'calcio', label: 'Cálcio', unit: 'mmol/dm³', mediaKey: 'calcio_media', minKey: 'calcio_min', maxKey: 'calcio_max' },
   { key: 'magnesio', label: 'Magnésio', unit: 'mmol/dm³', mediaKey: 'magnesio_media', minKey: 'magnesio_min', maxKey: 'magnesio_max' },
+  { key: 'h_al', label: 'H+Al', unit: 'mmol/dm³', mediaKey: 'h_al_media', minKey: 'h_al_min', maxKey: 'h_al_max' },
+  { key: 'enxofre', label: 'Enxofre', unit: 'mg/dm³', mediaKey: 'enxofre_media', minKey: 'enxofre_min', maxKey: 'enxofre_max' },
 ] as const;
 
 function parseYear(raw: string): string {
@@ -206,6 +214,14 @@ export async function loadSoilData(): Promise<SoilRecord[]> {
       magnesio_media: is020 ? num(38) : num(35),
       magnesio_min: is020 ? num(39) : num(36),
       magnesio_max: is020 ? num(40) : num(37),
+      // H+Al only for 0-20cm (cols 14-16)
+      h_al_media: is020 ? num(14) : 0,
+      h_al_min: is020 ? num(15) : 0,
+      h_al_max: is020 ? num(16) : 0,
+      // Enxofre only for 20-40cm (cols 29-31)
+      enxofre_media: is020 ? 0 : num(29),
+      enxofre_min: is020 ? 0 : num(30),
+      enxofre_max: is020 ? 0 : num(31),
     };
 
     // Skip records where all values are 0
