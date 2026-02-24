@@ -109,8 +109,8 @@ export function Dashboard() {
                 <Leaf className="h-5 w-5 text-primary-foreground" />
               </div>
               <div>
-                <h1 className="text-lg font-bold leading-tight">SoilAnalytics</h1>
-                <p className="text-xs text-muted-foreground">Capinópolis - Fertilidade do Solo</p>
+                <h1 className="text-lg font-bold leading-tight">TESA</h1>
+                <p className="text-xs text-muted-foreground">Agricultura de Precisão</p>
               </div>
             </div>
             <div className="ml-auto flex items-center gap-3">
