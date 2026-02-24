@@ -57,6 +57,22 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        agro: {
+          green: "hsl(var(--agro-green))",
+          "green-light": "hsl(var(--agro-green-light))",
+          gold: "hsl(var(--agro-gold))",
+          earth: "hsl(var(--agro-earth))",
+          sand: "hsl(var(--agro-sand))",
+          leaf: "hsl(var(--agro-leaf))",
+        },
+        chart: {
+          "1": "hsl(var(--chart-1))",
+          "2": "hsl(var(--chart-2))",
+          "3": "hsl(var(--chart-3))",
+          "4": "hsl(var(--chart-4))",
+          "5": "hsl(var(--chart-5))",
+          "6": "hsl(var(--chart-6))",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
