@@ -104,7 +104,7 @@ export async function loadSoilData(): Promise<SoilRecord[]> {
 
     // Detect producer
     if (cell0 === 'Produtor:') {
-      currentProdutor = cell1.toUpperCase();
+      currentProdutor = cell1.replace(/^\d+\s*-\s*/, '').trim().toUpperCase();
       isDataSection = false;
       continue;
     }
