@@ -282,6 +282,17 @@ export function Dashboard() {
                   ))}
                 </SelectContent>
               </Select>
+              <Select value={selectedTalhao} onValueChange={setSelectedTalhao}>
+                <SelectTrigger className="w-[220px] bg-background">
+                  <SelectValue placeholder="Talhão" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos os Talhões</SelectItem>
+                  {talhoes.map(t => (
+                    <SelectItem key={t} value={t}>{t}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
         </div>
