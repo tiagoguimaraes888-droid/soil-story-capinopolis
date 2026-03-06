@@ -13,6 +13,7 @@ export function Dashboard() {
   const [selectedProdutor, setSelectedProdutor] = useState<string>('');
   const [selectedDepth, setSelectedDepth] = useState<string>('');
   const [selectedFazenda, setSelectedFazenda] = useState<string>('todas');
+  const [selectedTalhao, setSelectedTalhao] = useState<string>('todos');
 
   useEffect(() => {
     loadSoilData().then(records => {
