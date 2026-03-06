@@ -328,6 +328,46 @@ export function Dashboard() {
                   ))}
                 </SelectContent>
               </Select>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className="w-[240px] justify-between bg-background font-normal">
+                    {selectedSafras.length === 0 || selectedSafras.length === allSafras.length
+                      ? 'Todas as Safras'
+                      : `${selectedSafras.length} safra${selectedSafras.length > 1 ? 's' : ''}`}
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[240px] p-2" align="end">
+                  <div className="space-y-1">
+                    <button
+                      className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
+                      onClick={() => setSelectedSafras(
+                        selectedSafras.length === allSafras.length ? [] : [...allSafras]
+                      )}
+                    >
+                      <Checkbox
+                        checked={selectedSafras.length === allSafras.length}
+                        className="pointer-events-none"
+                      />
+                      <span>Todas as Safras</span>
+                    </button>
+                    <div className="border-t border-border my-1" />
+                    {allSafras.map(safra => (
+                      <button
+                        key={safra}
+                        className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
+                        onClick={() => toggleSafra(safra)}
+                      >
+                        <Checkbox
+                          checked={selectedSafras.includes(safra)}
+                          className="pointer-events-none"
+                        />
+                        <span>{safra}</span>
+                      </button>
+                    ))}
+                  </div>
+                </PopoverContent>
+              </Popover>
             </div>
           </div>
         </div>
