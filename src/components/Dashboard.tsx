@@ -161,7 +161,7 @@ export function Dashboard() {
       result['enxofre_max'] = maxFn(r2040, 'enxofre_max');
       return result;
     });
-  }, [data, selectedProdutor, selectedFazenda, selectedTalhao]);
+  }, [data, selectedProdutor, selectedFazenda, selectedTalhao, selectedSafras, allSafras]);
 
   // Aggregation for Adubação tab (K from both depths)
   const adubacaoAggregates = useMemo(() => {
