@@ -13,6 +13,7 @@ export function Dashboard() {
   const [selectedProdutor, setSelectedProdutor] = useState<string>('');
   const [selectedDepth, setSelectedDepth] = useState<string>('');
   const [selectedFazenda, setSelectedFazenda] = useState<string>('todas');
+  const [selectedTalhao, setSelectedTalhao] = useState<string>('todos');
 
   useEffect(() => {
     loadSoilData().then(records => {
@@ -43,8 +44,11 @@ export function Dashboard() {
     if (selectedFazenda !== 'todas') {
       result = result.filter(r => r.fazenda === selectedFazenda);
     }
+    if (selectedTalhao !== 'todos') {
+      result = result.filter(r => r.campo === selectedTalhao);
+    }
     return result;
-  }, [data, selectedProdutor, selectedDepth, selectedFazenda]);
+  }, [data, selectedProdutor, selectedDepth, selectedFazenda, selectedTalhao]);
 
   const years = useMemo(() => {
     return sortYears(getUniqueValues(filteredData, 'ano'));
@@ -55,10 +59,24 @@ export function Dashboard() {
     return getUniqueValues(filtered, 'fazenda');
   }, [data, selectedProdutor, selectedDepth]);
 
-  // Reset fazenda when producer or depth changes
+  const talhoes = useMemo(() => {
+    let filtered = data.filter(r => r.produtor === selectedProdutor && r.operacao === selectedDepth);
+    if (selectedFazenda !== 'todas') {
+      filtered = filtered.filter(r => r.fazenda === selectedFazenda);
+    }
+    return getUniqueValues(filtered, 'campo');
+  }, [data, selectedProdutor, selectedDepth, selectedFazenda]);
+
+  // Reset fazenda/talhão when producer or depth changes
   useEffect(() => {
     setSelectedFazenda('todas');
+    setSelectedTalhao('todos');
   }, [selectedProdutor, selectedDepth]);
+
+  // Reset talhão when fazenda changes
+  useEffect(() => {
+    setSelectedTalhao('todos');
+  }, [selectedFazenda]);
 
   // Aggregation for cross-depth Gesso tab (needs 20-40 enxofre + 0-20 calcário)
   const gessoAggregates = useMemo(() => {
@@ -68,6 +86,10 @@ export function Dashboard() {
     if (selectedFazenda !== 'todas') {
       data020 = data020.filter(r => r.fazenda === selectedFazenda);
       data2040 = data2040.filter(r => r.fazenda === selectedFazenda);
+    }
+    if (selectedTalhao !== 'todos') {
+      data020 = data020.filter(r => r.campo === selectedTalhao);
+      data2040 = data2040.filter(r => r.campo === selectedTalhao);
     }
 
     const byYear020: Record<string, SoilRecord[]> = {};
@@ -108,7 +130,7 @@ export function Dashboard() {
       result['enxofre_max'] = maxFn(r2040, 'enxofre_max');
       return result;
     });
-  }, [data, selectedProdutor, selectedFazenda]);
+  }, [data, selectedProdutor, selectedFazenda, selectedTalhao]);
 
   // Aggregation for Adubação tab (K from both depths)
   const adubacaoAggregates = useMemo(() => {
@@ -117,6 +139,10 @@ export function Dashboard() {
     if (selectedFazenda !== 'todas') {
       data020 = data020.filter(r => r.fazenda === selectedFazenda);
       data2040 = data2040.filter(r => r.fazenda === selectedFazenda);
+    }
+    if (selectedTalhao !== 'todos') {
+      data020 = data020.filter(r => r.campo === selectedTalhao);
+      data2040 = data2040.filter(r => r.campo === selectedTalhao);
     }
 
     const byYear020: Record<string, SoilRecord[]> = {};
@@ -155,7 +181,7 @@ export function Dashboard() {
         k_t_2040_media: avg(r2040, 'k_t_media'), k_t_2040_min: minFn(r2040, 'k_t_min'), k_t_2040_max: maxFn(r2040, 'k_t_max'),
       };
     });
-  }, [data, selectedProdutor, selectedFazenda]);
+  }, [data, selectedProdutor, selectedFazenda, selectedTalhao]);
 
   // Aggregate data by year (totals/averages across all fields)
   const yearlyAggregates = useMemo(() => {
@@ -253,6 +279,17 @@ export function Dashboard() {
                   <SelectItem value="todas">Todas as Fazendas</SelectItem>
                   {fazendas.map(f => (
                     <SelectItem key={f} value={f}>{f}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={selectedTalhao} onValueChange={setSelectedTalhao}>
+                <SelectTrigger className="w-[220px] bg-background">
+                  <SelectValue placeholder="Talhão" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos os Talhões</SelectItem>
+                  {talhoes.map(t => (
+                    <SelectItem key={t} value={t}>{t}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
