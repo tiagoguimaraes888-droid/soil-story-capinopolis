@@ -87,6 +87,10 @@ export function Dashboard() {
       data020 = data020.filter(r => r.fazenda === selectedFazenda);
       data2040 = data2040.filter(r => r.fazenda === selectedFazenda);
     }
+    if (selectedTalhao !== 'todos') {
+      data020 = data020.filter(r => r.campo === selectedTalhao);
+      data2040 = data2040.filter(r => r.campo === selectedTalhao);
+    }
 
     const byYear020: Record<string, SoilRecord[]> = {};
     data020.forEach(r => { if (!byYear020[r.ano]) byYear020[r.ano] = []; byYear020[r.ano].push(r); });
