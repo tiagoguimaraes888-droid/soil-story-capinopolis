@@ -44,6 +44,25 @@ export function Dashboard() {
     }
   }, [depthLayers]);
 
+  // All available safras for current producer
+  const allSafras = useMemo(() => {
+    const filtered = data.filter(r => r.produtor === selectedProdutor);
+    return sortYears(getUniqueValues(filtered, 'ano'));
+  }, [data, selectedProdutor]);
+
+  // Initialize selected safras when producer changes
+  useEffect(() => {
+    setSelectedSafras(allSafras);
+  }, [allSafras]);
+
+  const toggleSafra = (safra: string) => {
+    setSelectedSafras(prev => 
+      prev.includes(safra) 
+        ? prev.filter(s => s !== safra) 
+        : [...prev, safra]
+    );
+  };
+
   const filteredData = useMemo(() => {
     let result = data.filter(r => r.produtor === selectedProdutor && r.operacao === selectedDepth);
     if (selectedFazenda !== 'todas') {
@@ -52,8 +71,11 @@ export function Dashboard() {
     if (selectedTalhao !== 'todos') {
       result = result.filter(r => r.campo === selectedTalhao);
     }
+    if (selectedSafras.length > 0 && selectedSafras.length < allSafras.length) {
+      result = result.filter(r => selectedSafras.includes(r.ano));
+    }
     return result;
-  }, [data, selectedProdutor, selectedDepth, selectedFazenda, selectedTalhao]);
+  }, [data, selectedProdutor, selectedDepth, selectedFazenda, selectedTalhao, selectedSafras, allSafras]);
 
   const years = useMemo(() => {
     return sortYears(getUniqueValues(filteredData, 'ano'));
