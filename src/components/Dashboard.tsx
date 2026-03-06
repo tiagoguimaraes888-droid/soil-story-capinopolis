@@ -5,7 +5,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AttributeChart } from '@/components/AttributeChart';
 import { StatCards } from '@/components/StatCards';
-import { Loader2, Leaf, BarChart3, TrendingUp } from 'lucide-react';
+import { Loader2, Leaf, BarChart3, TrendingUp, ChevronsUpDown } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Badge } from '@/components/ui/badge';
 
 export function Dashboard() {
   const [data, setData] = useState<SoilRecord[]>([]);
