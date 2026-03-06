@@ -181,7 +181,7 @@ export function Dashboard() {
         k_t_2040_media: avg(r2040, 'k_t_media'), k_t_2040_min: minFn(r2040, 'k_t_min'), k_t_2040_max: maxFn(r2040, 'k_t_max'),
       };
     });
-  }, [data, selectedProdutor, selectedFazenda]);
+  }, [data, selectedProdutor, selectedFazenda, selectedTalhao]);
 
   // Aggregate data by year (totals/averages across all fields)
   const yearlyAggregates = useMemo(() => {
