@@ -130,7 +130,7 @@ export function Dashboard() {
       result['enxofre_max'] = maxFn(r2040, 'enxofre_max');
       return result;
     });
-  }, [data, selectedProdutor, selectedFazenda]);
+  }, [data, selectedProdutor, selectedFazenda, selectedTalhao]);
 
   // Aggregation for Adubação tab (K from both depths)
   const adubacaoAggregates = useMemo(() => {
@@ -139,6 +139,10 @@ export function Dashboard() {
     if (selectedFazenda !== 'todas') {
       data020 = data020.filter(r => r.fazenda === selectedFazenda);
       data2040 = data2040.filter(r => r.fazenda === selectedFazenda);
+    }
+    if (selectedTalhao !== 'todos') {
+      data020 = data020.filter(r => r.campo === selectedTalhao);
+      data2040 = data2040.filter(r => r.campo === selectedTalhao);
     }
 
     const byYear020: Record<string, SoilRecord[]> = {};
