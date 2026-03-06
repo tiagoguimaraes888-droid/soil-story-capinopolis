@@ -275,7 +275,7 @@ export function Dashboard() {
       {/* Header */}
       <header className="sticky top-0 z-50 border-b border-border bg-card/80 backdrop-blur-md">
         <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8">
-          <div className="flex h-16 items-center gap-4">
+          <div className="flex h-auto py-3 flex-wrap items-center gap-4">
             <div className="flex items-center gap-2">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
                 <Leaf className="h-5 w-5 text-primary-foreground" />
@@ -285,7 +285,7 @@ export function Dashboard() {
                 <p className="text-xs text-muted-foreground">Agricultura de Precisão</p>
               </div>
             </div>
-            <div className="ml-auto flex items-center gap-3">
+            <div className="ml-auto flex flex-wrap items-center gap-3">
               <Select value={selectedProdutor} onValueChange={setSelectedProdutor}>
                 <SelectTrigger className="w-[240px] bg-background">
                   <SelectValue placeholder="Selecione o produtor" />
