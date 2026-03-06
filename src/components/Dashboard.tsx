@@ -5,7 +5,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AttributeChart } from '@/components/AttributeChart';
 import { StatCards } from '@/components/StatCards';
-import { Loader2, Leaf, BarChart3, TrendingUp } from 'lucide-react';
+import { Loader2, Leaf, BarChart3, TrendingUp, ChevronsUpDown } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Badge } from '@/components/ui/badge';
 
 export function Dashboard() {
   const [data, setData] = useState<SoilRecord[]>([]);
@@ -14,6 +18,7 @@ export function Dashboard() {
   const [selectedDepth, setSelectedDepth] = useState<string>('');
   const [selectedFazenda, setSelectedFazenda] = useState<string>('todas');
   const [selectedTalhao, setSelectedTalhao] = useState<string>('todos');
+  const [selectedSafras, setSelectedSafras] = useState<string[]>([]);
 
   useEffect(() => {
     loadSoilData().then(records => {
@@ -39,6 +44,25 @@ export function Dashboard() {
     }
   }, [depthLayers]);
 
+  // All available safras for current producer
+  const allSafras = useMemo(() => {
+    const filtered = data.filter(r => r.produtor === selectedProdutor);
+    return sortYears(getUniqueValues(filtered, 'ano'));
+  }, [data, selectedProdutor]);
+
+  // Initialize selected safras when producer changes
+  useEffect(() => {
+    setSelectedSafras(allSafras);
+  }, [allSafras]);
+
+  const toggleSafra = (safra: string) => {
+    setSelectedSafras(prev => 
+      prev.includes(safra) 
+        ? prev.filter(s => s !== safra) 
+        : [...prev, safra]
+    );
+  };
+
   const filteredData = useMemo(() => {
     let result = data.filter(r => r.produtor === selectedProdutor && r.operacao === selectedDepth);
     if (selectedFazenda !== 'todas') {
@@ -47,8 +71,11 @@ export function Dashboard() {
     if (selectedTalhao !== 'todos') {
       result = result.filter(r => r.campo === selectedTalhao);
     }
+    if (selectedSafras.length > 0 && selectedSafras.length < allSafras.length) {
+      result = result.filter(r => selectedSafras.includes(r.ano));
+    }
     return result;
-  }, [data, selectedProdutor, selectedDepth, selectedFazenda, selectedTalhao]);
+  }, [data, selectedProdutor, selectedDepth, selectedFazenda, selectedTalhao, selectedSafras, allSafras]);
 
   const years = useMemo(() => {
     return sortYears(getUniqueValues(filteredData, 'ano'));
@@ -91,6 +118,10 @@ export function Dashboard() {
       data020 = data020.filter(r => r.campo === selectedTalhao);
       data2040 = data2040.filter(r => r.campo === selectedTalhao);
     }
+    if (selectedSafras.length > 0 && selectedSafras.length < allSafras.length) {
+      data020 = data020.filter(r => selectedSafras.includes(r.ano));
+      data2040 = data2040.filter(r => selectedSafras.includes(r.ano));
+    }
 
     const byYear020: Record<string, SoilRecord[]> = {};
     data020.forEach(r => { if (!byYear020[r.ano]) byYear020[r.ano] = []; byYear020[r.ano].push(r); });
@@ -130,7 +161,7 @@ export function Dashboard() {
       result['enxofre_max'] = maxFn(r2040, 'enxofre_max');
       return result;
     });
-  }, [data, selectedProdutor, selectedFazenda, selectedTalhao]);
+  }, [data, selectedProdutor, selectedFazenda, selectedTalhao, selectedSafras, allSafras]);
 
   // Aggregation for Adubação tab (K from both depths)
   const adubacaoAggregates = useMemo(() => {
@@ -143,6 +174,10 @@ export function Dashboard() {
     if (selectedTalhao !== 'todos') {
       data020 = data020.filter(r => r.campo === selectedTalhao);
       data2040 = data2040.filter(r => r.campo === selectedTalhao);
+    }
+    if (selectedSafras.length > 0 && selectedSafras.length < allSafras.length) {
+      data020 = data020.filter(r => selectedSafras.includes(r.ano));
+      data2040 = data2040.filter(r => selectedSafras.includes(r.ano));
     }
 
     const byYear020: Record<string, SoilRecord[]> = {};
@@ -181,7 +216,7 @@ export function Dashboard() {
         k_t_2040_media: avg(r2040, 'k_t_media'), k_t_2040_min: minFn(r2040, 'k_t_min'), k_t_2040_max: maxFn(r2040, 'k_t_max'),
       };
     });
-  }, [data, selectedProdutor, selectedFazenda, selectedTalhao]);
+  }, [data, selectedProdutor, selectedFazenda, selectedTalhao, selectedSafras, allSafras]);
 
   // Aggregate data by year (totals/averages across all fields)
   const yearlyAggregates = useMemo(() => {
@@ -240,7 +275,7 @@ export function Dashboard() {
       {/* Header */}
       <header className="sticky top-0 z-50 border-b border-border bg-card/80 backdrop-blur-md">
         <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8">
-          <div className="flex h-16 items-center gap-4">
+          <div className="flex h-auto py-3 flex-wrap items-center gap-4">
             <div className="flex items-center gap-2">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
                 <Leaf className="h-5 w-5 text-primary-foreground" />
@@ -250,7 +285,7 @@ export function Dashboard() {
                 <p className="text-xs text-muted-foreground">Agricultura de Precisão</p>
               </div>
             </div>
-            <div className="ml-auto flex items-center gap-3">
+            <div className="ml-auto flex flex-wrap items-center gap-3">
               <Select value={selectedProdutor} onValueChange={setSelectedProdutor}>
                 <SelectTrigger className="w-[240px] bg-background">
                   <SelectValue placeholder="Selecione o produtor" />
@@ -293,6 +328,46 @@ export function Dashboard() {
                   ))}
                 </SelectContent>
               </Select>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className="w-[240px] justify-between bg-background font-normal">
+                    {selectedSafras.length === 0 || selectedSafras.length === allSafras.length
+                      ? 'Todas as Safras'
+                      : `${selectedSafras.length} safra${selectedSafras.length > 1 ? 's' : ''}`}
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[240px] p-2" align="end">
+                  <div className="space-y-1">
+                    <button
+                      className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
+                      onClick={() => setSelectedSafras(
+                        selectedSafras.length === allSafras.length ? [] : [...allSafras]
+                      )}
+                    >
+                      <Checkbox
+                        checked={selectedSafras.length === allSafras.length}
+                        className="pointer-events-none"
+                      />
+                      <span>Todas as Safras</span>
+                    </button>
+                    <div className="border-t border-border my-1" />
+                    {allSafras.map(safra => (
+                      <button
+                        key={safra}
+                        className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
+                        onClick={() => toggleSafra(safra)}
+                      >
+                        <Checkbox
+                          checked={selectedSafras.includes(safra)}
+                          className="pointer-events-none"
+                        />
+                        <span>{safra}</span>
+                      </button>
+                    ))}
+                  </div>
+                </PopoverContent>
+              </Popover>
             </div>
           </div>
         </div>
