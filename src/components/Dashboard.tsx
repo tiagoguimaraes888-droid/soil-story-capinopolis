@@ -59,10 +59,24 @@ export function Dashboard() {
     return getUniqueValues(filtered, 'fazenda');
   }, [data, selectedProdutor, selectedDepth]);
 
-  // Reset fazenda when producer or depth changes
+  const talhoes = useMemo(() => {
+    let filtered = data.filter(r => r.produtor === selectedProdutor && r.operacao === selectedDepth);
+    if (selectedFazenda !== 'todas') {
+      filtered = filtered.filter(r => r.fazenda === selectedFazenda);
+    }
+    return getUniqueValues(filtered, 'campo');
+  }, [data, selectedProdutor, selectedDepth, selectedFazenda]);
+
+  // Reset fazenda/talhão when producer or depth changes
   useEffect(() => {
     setSelectedFazenda('todas');
+    setSelectedTalhao('todos');
   }, [selectedProdutor, selectedDepth]);
+
+  // Reset talhão when fazenda changes
+  useEffect(() => {
+    setSelectedTalhao('todos');
+  }, [selectedFazenda]);
 
   // Aggregation for cross-depth Gesso tab (needs 20-40 enxofre + 0-20 calcário)
   const gessoAggregates = useMemo(() => {
