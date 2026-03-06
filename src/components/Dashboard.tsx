@@ -44,8 +44,11 @@ export function Dashboard() {
     if (selectedFazenda !== 'todas') {
       result = result.filter(r => r.fazenda === selectedFazenda);
     }
+    if (selectedTalhao !== 'todos') {
+      result = result.filter(r => r.campo === selectedTalhao);
+    }
     return result;
-  }, [data, selectedProdutor, selectedDepth, selectedFazenda]);
+  }, [data, selectedProdutor, selectedDepth, selectedFazenda, selectedTalhao]);
 
   const years = useMemo(() => {
     return sortYears(getUniqueValues(filteredData, 'ano'));
