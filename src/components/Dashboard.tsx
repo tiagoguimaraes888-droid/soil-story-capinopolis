@@ -118,6 +118,10 @@ export function Dashboard() {
       data020 = data020.filter(r => r.campo === selectedTalhao);
       data2040 = data2040.filter(r => r.campo === selectedTalhao);
     }
+    if (selectedSafras.length > 0 && selectedSafras.length < allSafras.length) {
+      data020 = data020.filter(r => selectedSafras.includes(r.ano));
+      data2040 = data2040.filter(r => selectedSafras.includes(r.ano));
+    }
 
     const byYear020: Record<string, SoilRecord[]> = {};
     data020.forEach(r => { if (!byYear020[r.ano]) byYear020[r.ano] = []; byYear020[r.ano].push(r); });
