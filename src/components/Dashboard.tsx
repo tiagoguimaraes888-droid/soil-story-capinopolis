@@ -475,6 +475,11 @@ export function Dashboard() {
                 />
               </div>
             </TabsContent>
+
+            <TabsContent value="estatistica" className="space-y-4">
+              <p className="text-xs text-muted-foreground">Análise estatística descritiva: média, mediana, moda, desvio padrão, CV e box plots</p>
+              <StatisticsPanel data={filteredData} />
+            </TabsContent>
           </Tabs>
         </div>
 
