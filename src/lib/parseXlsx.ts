@@ -89,6 +89,22 @@ export function sortYears(years: string[]): string[] {
 }
 
 export async function loadSoilData(): Promise<SoilRecord[]> {
+  const { loadHtmData } = await import('./parseHtm');
+  
+  const [xlsxRecords, htmRecords] = await Promise.all([
+    loadXlsxData(),
+    loadHtmData().catch(() => [] as SoilRecord[]),
+  ]);
+
+  // Merge: HTM data (2026) takes priority for same produtor+ano+campo
+  const key = (r: SoilRecord) => `${r.produtor}|${r.ano}|${r.operacao}|${r.campo}`;
+  const map = new Map<string, SoilRecord>();
+  xlsxRecords.forEach(r => map.set(key(r), r));
+  htmRecords.forEach(r => map.set(key(r), r)); // overwrite with newer
+  return Array.from(map.values());
+}
+
+async function loadXlsxData(): Promise<SoilRecord[]> {
   const response = await fetch('/data/relatorio_fertilidade.xlsx');
   const arrayBuffer = await response.arrayBuffer();
   const workbook = XLSX.read(arrayBuffer, { type: 'array' });
@@ -110,52 +126,33 @@ export async function loadSoilData(): Promise<SoilRecord[]> {
     const cell0 = String(row[0] || '').trim();
     const cell1 = String(row[1] || '').trim();
 
-    // Detect producer
     if (cell0 === 'Produtor:') {
       currentProdutor = cell1.replace(/^\d+\s*-\s*/, '').trim().toUpperCase();
       isDataSection = false;
       continue;
     }
-
-    // Detect year
     if (cell0 === 'Ano:') {
       currentAno = cell1;
       isDataSection = false;
       continue;
     }
-
-    // Detect operation
     if (cell0 === 'Operação:') {
       currentOperacao = cell1;
       is020 = currentOperacao.includes('0-20');
       isDataSection = false;
       continue;
     }
-
-    // Detect header rows (Fazenda | Campo | ...)
     if (cell0 === 'Fazenda' && cell1 === 'Campo') {
       isDataSection = true;
       continue;
     }
-
-    // Skip unit/sub-header rows
-    if (cell0 === '' && (cell1 === '' || cell1.includes('mmol') || cell1.includes('7,0'))) {
-      continue;
-    }
-
-    // Skip "Dados alterados..." 
+    if (cell0 === '' && (cell1 === '' || cell1.includes('mmol') || cell1.includes('7,0'))) continue;
     if (cell0.startsWith('Dados alterados')) continue;
-
-    // Skip total summary rows at the end of sections
     if (cell1 === 'Totais' || (cell0 === '' && cell1 === '')) continue;
-
-    // Skip sub-header repetitions
     if (cell0 === '' && (cell1 === 'Médio' || cell1 === 'Mínimo')) continue;
-
     if (!isDataSection) continue;
     if (!currentProdutor || !currentAno) continue;
 
-    // Parse data row
     if (cell0) currentFazenda = cell0;
     const campo = cell1;
     if (!campo || campo === 'Totais') continue;
@@ -167,29 +164,16 @@ export async function loadSoilData(): Promise<SoilRecord[]> {
       return isNaN(n) ? 0 : n;
     };
 
-    // Only process 0-20cm data for the main dashboard (keep it simpler)
-    // Both depths have similar column structure but 0-20 has more columns (includes H+Al and Ca+Mg)
-    
     const record: SoilRecord = {
       produtor: currentProdutor,
       ano: currentAno,
       operacao: currentOperacao,
       fazenda: currentFazenda,
       campo,
-      ctc_media: num(2),
-      ctc_min: num(3),
-      ctc_max: num(4),
-      ph_media: num(5),
-      ph_min: num(6),
-      ph_max: num(7),
-      v_media: num(8),
-      v_min: num(9),
-      v_max: num(10),
-      m_media: num(11),
-      m_min: num(12),
-      m_max: num(13),
-      // For 0-20cm: col 14-16 is H+Al, 17-19 Ca/T, 20-22 Mg/T, 23-25 K/T, 26-28 K mg, 29-31 P, 32-34 Ca/Mg, 35-37 Calcio, 38-40 Magnesio
-      // For 20-40cm: col 14-16 Ca/T, 17-19 Mg/T, 20-22 K/T, 23-25 K mg, 26-28 P, 29-31 Enxofre, 32-34 Calcio, 35-37 Magnesio
+      ctc_media: num(2), ctc_min: num(3), ctc_max: num(4),
+      ph_media: num(5), ph_min: num(6), ph_max: num(7),
+      v_media: num(8), v_min: num(9), v_max: num(10),
+      m_media: num(11), m_min: num(12), m_max: num(13),
       ca_t_media: is020 ? num(17) : num(14),
       ca_t_min: is020 ? num(18) : num(15),
       ca_t_max: is020 ? num(19) : num(16),
@@ -214,17 +198,14 @@ export async function loadSoilData(): Promise<SoilRecord[]> {
       magnesio_media: is020 ? num(38) : num(35),
       magnesio_min: is020 ? num(39) : num(36),
       magnesio_max: is020 ? num(40) : num(37),
-      // H+Al only for 0-20cm (cols 14-16)
       h_al_media: is020 ? num(14) : 0,
       h_al_min: is020 ? num(15) : 0,
       h_al_max: is020 ? num(16) : 0,
-      // Enxofre only for 20-40cm (cols 29-31)
       enxofre_media: is020 ? 0 : num(29),
       enxofre_min: is020 ? 0 : num(30),
       enxofre_max: is020 ? 0 : num(31),
     };
 
-    // Skip records where all values are 0
     const hasData = record.ctc_media > 0 || record.ph_media > 0 || record.v_media > 0;
     if (hasData) {
       records.push(record);

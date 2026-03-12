@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AttributeChart } from '@/components/AttributeChart';
 import { StatCards } from '@/components/StatCards';
+import { StatisticsPanel } from '@/components/StatisticsPanel';
 import { Loader2, Leaf, BarChart3, TrendingUp, ChevronsUpDown } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
@@ -402,6 +403,7 @@ export function Dashboard() {
               <TabsTrigger value="calcario">Calcário</TabsTrigger>
               <TabsTrigger value="gesso">Gesso</TabsTrigger>
               <TabsTrigger value="adubacao">Adubação</TabsTrigger>
+              <TabsTrigger value="estatistica">Estatística</TabsTrigger>
             </TabsList>
 
             <TabsContent value="overview" className="space-y-4">
@@ -472,6 +474,11 @@ export function Dashboard() {
                   years={years}
                 />
               </div>
+            </TabsContent>
+
+            <TabsContent value="estatistica" className="space-y-4">
+              <p className="text-xs text-muted-foreground">Análise estatística descritiva: média, mediana, moda, desvio padrão, CV e box plots</p>
+              <StatisticsPanel data={filteredData} />
             </TabsContent>
           </Tabs>
         </div>
