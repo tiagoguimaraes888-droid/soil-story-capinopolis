@@ -78,7 +78,7 @@ export async function loadHtmData(): Promise<SoilRecord[]> {
     const campo = vals[1];
     if (!campo || campo === 'Totais' || campo === '') return;
 
-    if (fazendaVal) currentFazenda = fazendaVal;
+    if (fazendaVal) currentFazenda = fazendaVal.replace(/^\d+\s*-\s*/, '').trim();
 
     const num = (idx: number): number => parseNum(vals[idx] || '');
 
