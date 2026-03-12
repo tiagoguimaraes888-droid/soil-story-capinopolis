@@ -153,7 +153,7 @@ async function loadXlsxData(): Promise<SoilRecord[]> {
     if (!isDataSection) continue;
     if (!currentProdutor || !currentAno) continue;
 
-    if (cell0) currentFazenda = cell0;
+    if (cell0) currentFazenda = cell0.replace(/^\d+\s*-\s*/, '').trim();
     const campo = cell1;
     if (!campo || campo === 'Totais') continue;
 
