@@ -403,6 +403,7 @@ export function Dashboard() {
               <TabsTrigger value="calcario">Calcário</TabsTrigger>
               <TabsTrigger value="gesso">Gesso</TabsTrigger>
               <TabsTrigger value="adubacao">Adubação</TabsTrigger>
+              <TabsTrigger value="estatistica">Estatística</TabsTrigger>
             </TabsList>
 
             <TabsContent value="overview" className="space-y-4">
