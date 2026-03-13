@@ -128,7 +128,7 @@ async function loadXlsxData(): Promise<SoilRecord[]> {
     const cell1 = String(row[1] || '').trim();
 
     if (cell0 === 'Produtor:') {
-      currentProdutor = cell1.replace(/^\d+\s*-\s*/, '').trim().toUpperCase();
+      currentProdutor = normalizeName(cell1);
       isDataSection = false;
       continue;
     }
