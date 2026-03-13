@@ -12,18 +12,9 @@ function parseNum(s: string): number {
 }
 
 export async function loadHtmData(): Promise<SoilRecord[]> {
-  // Fetch as arraybuffer to handle encoding manually
   const response = await fetch('/data/relatorio_fertilidade_2026.htm');
-  const buffer = await response.arrayBuffer();
-  
-  // Try decoding as ISO-8859-1 first (common for Brazilian HTM files)
-  let html: string;
-  try {
-    const decoder = new TextDecoder('iso-8859-1');
-    html = decoder.decode(buffer);
-  } catch {
-    html = new TextDecoder('utf-8').decode(buffer);
-  }
+  // Usa decodificação padrão do navegador para evitar gerar "ï¿½" na UI
+  const html = await response.text();
   
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, 'text/html');
