@@ -89,20 +89,121 @@ export function sortYears(years: string[]): string[] {
   return [...years].sort((a, b) => extractSortYear(a) - extractSortYear(b));
 }
 
+function numericDataScore(record: SoilRecord): number {
+  const values = Object.values(record);
+  let score = 0;
+
+  values.forEach(v => {
+    if (typeof v === 'number' && v > 0) score += 1;
+  });
+
+  return score;
+}
+
+function shouldMergeSimilarNames(a: string, b: string): boolean {
+  if (areProbablySameName(a, b)) return true;
+
+  const ca = toCanonicalName(a).replace(/\s+/g, '');
+  const cb = toCanonicalName(b).replace(/\s+/g, '');
+  if (!ca || !cb) return false;
+
+  // Casos com perda de caracteres por codificação (ex: CORAÇÕES vs CORAES)
+  if (ca.length >= 5 && cb.length >= 5) {
+    const short = ca.length <= cb.length ? ca : cb;
+    const long = ca.length > cb.length ? ca : cb;
+
+    if (long.startsWith(short) || long.endsWith(short)) return true;
+
+    const compressed = long.replace(/[AEIOU]/g, '');
+    const shortCompressed = short.replace(/[AEIOU]/g, '');
+    if (compressed === shortCompressed) return true;
+  }
+
+  return false;
+}
+
+function standardizeEntityNames(records: SoilRecord[], field: 'fazenda' | 'campo'): SoilRecord[] {
+  const uniqueNames = [...new Set(records.map(r => r[field]).filter(Boolean))];
+  const clusters: { label: string; members: string[] }[] = [];
+
+  uniqueNames.forEach(name => {
+    const existing = clusters.find(cluster => shouldMergeSimilarNames(cluster.label, name));
+
+    if (!existing) {
+      clusters.push({ label: name, members: [name] });
+      return;
+    }
+
+    existing.members.push(name);
+    existing.label = chooseBestDisplayName(existing.label, name);
+  });
+
+  const nameMap = new Map<string, string>();
+  clusters.forEach(cluster => {
+    cluster.members.forEach(member => nameMap.set(member, cluster.label));
+  });
+
+  return records.map(record => ({
+    ...record,
+    [field]: nameMap.get(record[field]) || record[field],
+  }));
+}
+
+function deduplicateRecords(records: SoilRecord[]): SoilRecord[] {
+  const map = new Map<string, SoilRecord>();
+
+  records.forEach(record => {
+    const key = [
+      toCanonicalName(record.produtor),
+      toCanonicalName(record.ano),
+      toCanonicalName(record.operacao),
+      toCanonicalName(record.fazenda),
+      toCanonicalName(record.campo),
+    ].join('|');
+
+    const existing = map.get(key);
+    if (!existing) {
+      map.set(key, record);
+      return;
+    }
+
+    // Mantém o registro mais completo
+    if (numericDataScore(record) >= numericDataScore(existing)) {
+      map.set(key, record);
+    }
+  });
+
+  return Array.from(map.values());
+}
+
 export async function loadSoilData(): Promise<SoilRecord[]> {
   const { loadHtmData } = await import('./parseHtm');
-  
+
   const [xlsxRecords, htmRecords] = await Promise.all([
     loadXlsxData(),
     loadHtmData().catch(() => [] as SoilRecord[]),
   ]);
 
-  // Merge: HTM data (2026) takes priority for same produtor+ano+campo
-  const key = (r: SoilRecord) => `${r.produtor}|${r.ano}|${r.operacao}|${r.campo}`;
+  // Merge inicial: relatório mais recente sobrescreve quando a chave canônica bater
   const map = new Map<string, SoilRecord>();
+  const key = (r: SoilRecord) => [
+    toCanonicalName(r.produtor),
+    toCanonicalName(r.ano),
+    toCanonicalName(r.operacao),
+    toCanonicalName(r.fazenda),
+    toCanonicalName(r.campo),
+  ].join('|');
+
   xlsxRecords.forEach(r => map.set(key(r), r));
-  htmRecords.forEach(r => map.set(key(r), r)); // overwrite with newer
-  return Array.from(map.values());
+  htmRecords.forEach(r => map.set(key(r), r));
+
+  let merged = Array.from(map.values());
+
+  // Unifica variações quebradas de nomes e remove duplicados finais
+  merged = standardizeEntityNames(merged, 'fazenda');
+  merged = standardizeEntityNames(merged, 'campo');
+
+  return deduplicateRecords(merged);
 }
 
 async function loadXlsxData(): Promise<SoilRecord[]> {
