@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { normalizeName } from './normalizeName';
+import { areProbablySameName, chooseBestDisplayName, normalizeName, toCanonicalName } from './normalizeName';
 
 export interface SoilRecord {
   produtor: string;
