@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { normalizeName } from './normalizeName';
 
 export interface SoilRecord {
   produtor: string;

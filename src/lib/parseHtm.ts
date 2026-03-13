@@ -1,4 +1,5 @@
 import { SoilRecord } from './parseXlsx';
+import { normalizeName } from './normalizeName';
 
 function extractText(td: Element): string {
   return (td.textContent || '').replace(/\u00a0/g, '').trim();
@@ -11,8 +12,19 @@ function parseNum(s: string): number {
 }
 
 export async function loadHtmData(): Promise<SoilRecord[]> {
+  // Fetch as arraybuffer to handle encoding manually
   const response = await fetch('/data/relatorio_fertilidade_2026.htm');
-  const html = await response.text();
+  const buffer = await response.arrayBuffer();
+  
+  // Try decoding as ISO-8859-1 first (common for Brazilian HTM files)
+  let html: string;
+  try {
+    const decoder = new TextDecoder('iso-8859-1');
+    html = decoder.decode(buffer);
+  } catch {
+    html = new TextDecoder('utf-8').decode(buffer);
+  }
+  
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, 'text/html');
   const rows = doc.querySelectorAll('tr');
@@ -32,21 +44,18 @@ export async function loadHtmData(): Promise<SoilRecord[]> {
     const cell0 = extractText(cells[0]);
     const cell1 = extractText(cells[1]);
 
-    // Detect producer (bgcolor="#a6caf0" with "Produtor:")
     if (cell0.includes('Produtor:')) {
-      currentProdutor = cell1.replace(/^\d+\s*-\s*/, '').trim().toUpperCase();
+      currentProdutor = normalizeName(cell1);
       isDataSection = false;
       return;
     }
 
-    // Detect year
     if (cell0.includes('Ano:')) {
       currentAno = cell1;
       isDataSection = false;
       return;
     }
 
-    // Detect operation
     if (cell0.includes('Opera')) {
       currentOperacao = cell1;
       is020 = currentOperacao.includes('0-20');
@@ -54,47 +63,32 @@ export async function loadHtmData(): Promise<SoilRecord[]> {
       return;
     }
 
-    // Detect header row
     if (cell0 === 'Fazenda' && cell1 === 'Campo') {
       isDataSection = true;
       return;
     }
 
-    // Skip sub-header/unit rows
     if (cell0 === '' && (cell1 === '' || cell1.includes('mmol') || cell1.includes('7,0') || cell1 === 'Totais')) return;
     if (cell1 === 'Totais') return;
     if (cell0 === '' && (cell1.includes('dio') || cell1.includes('nimo'))) return;
 
-    // Skip empty/spacer rows
     if (cells.length >= 3 && extractText(cells[2]) === '' && extractText(cells[3] || cells[2]) === '') return;
 
     if (!isDataSection || !currentProdutor || !currentAno) return;
 
-    // Get cell values
     const vals: string[] = [];
     cells.forEach(c => vals.push(extractText(c)));
 
     const fazendaVal = vals[0];
-    const campo = vals[1];
-    if (!campo || campo === 'Totais' || campo === '') return;
+    const campo = normalizeName(vals[1]);
+    if (!campo || campo === 'TOTAIS' || campo === '') return;
 
-    if (fazendaVal) currentFazenda = fazendaVal.replace(/^\d+\s*-\s*/, '').trim();
+    if (fazendaVal) currentFazenda = normalizeName(fazendaVal);
 
     const num = (idx: number): number => parseNum(vals[idx] || '');
 
-    // Check if this has actual data
     const hasNumericData = num(2) > 0 || num(5) > 0 || num(8) > 0;
     if (!hasNumericData) return;
-
-    // For 0-20cm in HTM format:
-    // 0,1: Fazenda, Campo
-    // 2-4: CTC, 5-7: pH, 8-10: V%, 11-13: m%
-    // 14-16: Ca/T, 17-19: Mg/T, 20-22: K/T, 23-25: K mg, 26-28: P
-    // 29: Ca/Mg media, 30: Calcio media, 31-32: Ca/Mg min/max
-    // 33-35: Magnesio, 36-38: H+Al, 39-41: Ca+Mg
-
-    // For 20-40cm: similar but without H+Al, has Enxofre instead
-    // We'll use the same column mapping as the XLSX parser where possible
 
     let record: SoilRecord;
 
@@ -121,8 +115,6 @@ export async function loadHtmData(): Promise<SoilRecord[]> {
         enxofre_media: 0, enxofre_min: 0, enxofre_max: 0,
       };
     } else {
-      // 20-40cm layout: CTC, pH, V, m, Ca/T, Mg/T, K/T, K mg, P, Enxofre, Calcio, Magnesio
-      // No H+Al, Ca/Mg may differ
       record = {
         produtor: currentProdutor,
         ano: currentAno,
