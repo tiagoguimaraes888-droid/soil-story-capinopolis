@@ -156,8 +156,7 @@ async function loadXlsxData(): Promise<SoilRecord[]> {
 
     if (cell0) currentFazenda = normalizeName(cell0);
     const campo = normalizeName(cell1);
-    const campo = cell1;
-    if (!campo || campo === 'Totais') continue;
+    if (!campo || campo === 'TOTAIS') continue;
 
     const num = (idx: number): number => {
       const v = row[idx];
