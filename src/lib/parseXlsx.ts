@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { normalizeName } from './normalizeName';
 
 export interface SoilRecord {
   produtor: string;
@@ -127,7 +128,7 @@ async function loadXlsxData(): Promise<SoilRecord[]> {
     const cell1 = String(row[1] || '').trim();
 
     if (cell0 === 'Produtor:') {
-      currentProdutor = cell1.replace(/^\d+\s*-\s*/, '').trim().toUpperCase();
+      currentProdutor = normalizeName(cell1);
       isDataSection = false;
       continue;
     }
@@ -153,9 +154,9 @@ async function loadXlsxData(): Promise<SoilRecord[]> {
     if (!isDataSection) continue;
     if (!currentProdutor || !currentAno) continue;
 
-    if (cell0) currentFazenda = cell0.replace(/^\d+\s*-\s*/, '').trim();
-    const campo = cell1;
-    if (!campo || campo === 'Totais') continue;
+    if (cell0) currentFazenda = normalizeName(cell0);
+    const campo = normalizeName(cell1);
+    if (!campo || campo === 'TOTAIS') continue;
 
     const num = (idx: number): number => {
       const v = row[idx];
