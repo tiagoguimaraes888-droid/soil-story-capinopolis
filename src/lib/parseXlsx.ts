@@ -122,7 +122,7 @@ function shouldMergeSimilarNames(a: string, b: string): boolean {
   return false;
 }
 
-function standardizeEntityNames(records: SoilRecord[], field: 'fazenda' | 'campo'): SoilRecord[] {
+function standardizeEntityNames(records: SoilRecord[], field: 'produtor' | 'fazenda' | 'campo'): SoilRecord[] {
   const uniqueNames = [...new Set(records.map(r => r[field]).filter(Boolean))];
   const clusters: { label: string; members: string[] }[] = [];
 

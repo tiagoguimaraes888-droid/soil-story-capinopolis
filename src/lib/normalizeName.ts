@@ -1,8 +1,8 @@
 /**
  * Normaliza nomes vindos dos relatórios:
- * - remove prefixos numéricos (ex: "0-", "01 -")
+ * - remove prefixos numéricos (ex: "0-", "01 -", "000 ")
  * - corrige mojibake comum
- * - remove caracteres inválidos
+ * - remove pontos de interrogação e caracteres inválidos
  * - padroniza espaços
  */
 export function normalizeName(raw: string): string {
@@ -10,8 +10,10 @@ export function normalizeName(raw: string): string {
 
   let s = raw.trim();
 
-  // Remove prefixos numéricos
-  s = s.replace(/^\d+\s*-\s*/, '');
+  // Remove prefixos numéricos e zeros à esquerda usados como código
+  s = s.replace(/^\d+\s*[-_.]\s*/, '');
+  s = s.replace(/^0+\s+(?=\S)/, '');
+  s = s.replace(/^0+(?=[A-Za-zÀ-ÿ])/, '');
 
   // Correções comuns de codificação quebrada
   const replacements: Record<string, string> = {
@@ -31,11 +33,11 @@ export function normalizeName(raw: string): string {
     s = s.split(broken).join(fixed);
   }
 
-  // Remove caracteres de substituição remanescentes
-  s = s.replace(/�/g, '');
+  // Remove resíduos de caracteres corrompidos
+  s = s.replace(/[�?]+/g, ' ');
 
   // Padroniza separadores e espaços
-  s = s.replace(/[_–—]+/g, ' ');
+  s = s.replace(/[._–—-]+/g, ' ');
   s = s.replace(/\s+/g, ' ').trim();
 
   return s.toUpperCase();
