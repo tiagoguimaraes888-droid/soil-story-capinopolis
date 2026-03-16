@@ -177,29 +177,11 @@ function deduplicateRecords(records: SoilRecord[]): SoilRecord[] {
 }
 
 export async function loadSoilData(): Promise<SoilRecord[]> {
-  const { loadHtmData } = await import('./parseHtm');
+  let merged = await loadXlsxData();
 
-  const [xlsxRecords, htmRecords] = await Promise.all([
-    loadXlsxData(),
-    loadHtmData().catch(() => [] as SoilRecord[]),
-  ]);
-
-  // Merge inicial: relatório mais recente sobrescreve quando a chave canônica bater
-  const map = new Map<string, SoilRecord>();
-  const key = (r: SoilRecord) => [
-    toCanonicalName(r.produtor),
-    toCanonicalName(r.ano),
-    toCanonicalName(r.operacao),
-    toCanonicalName(r.fazenda),
-    toCanonicalName(r.campo),
-  ].join('|');
-
-  xlsxRecords.forEach(r => map.set(key(r), r));
-  htmRecords.forEach(r => map.set(key(r), r));
-
-  let merged = Array.from(map.values());
-
-  // Unifica variações quebradas de nomes e remove duplicados finais
+  // A planilha consolidada passa a ser a fonte canônica para evitar duplicações
+  // reintroduzidas por relatórios legados em HTML.
+  merged = standardizeEntityNames(merged, 'produtor');
   merged = standardizeEntityNames(merged, 'fazenda');
   merged = standardizeEntityNames(merged, 'campo');
 
