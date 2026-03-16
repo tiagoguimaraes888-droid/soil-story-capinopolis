@@ -177,14 +177,11 @@ function deduplicateRecords(records: SoilRecord[]): SoilRecord[] {
 }
 
 export async function loadSoilData(): Promise<SoilRecord[]> {
-  let merged = await loadXlsxData();
+  const merged = await loadXlsxData();
 
-  // A planilha consolidada passa a ser a fonte canônica para evitar duplicações
-  // reintroduzidas por relatórios legados em HTML.
-  merged = standardizeEntityNames(merged, 'produtor');
-  merged = standardizeEntityNames(merged, 'fazenda');
-  merged = standardizeEntityNames(merged, 'campo');
-
+  // A normalização já é feita durante o parse via normalizeName().
+  // NÃO aplicamos standardizeEntityNames() globalmente pois isso
+  // mistura fazendas/talhões de clientes diferentes.
   return deduplicateRecords(merged);
 }
 
