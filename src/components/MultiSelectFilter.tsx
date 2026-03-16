@@ -51,13 +51,13 @@ export function MultiSelectFilter({
       </PopoverTrigger>
       <PopoverContent className={`${width} p-2 max-h-[300px] overflow-y-auto`} align="end">
         <div className="space-y-1">
-          <button
-            className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
+          <div
+            className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent cursor-pointer"
             onClick={toggleAll}
           >
             <Checkbox checked={allSelected} className="pointer-events-none" />
             <span>{allLabel}</span>
-          </button>
+          </div>
           <div className="border-t border-border my-1" />
           {options.map(item => (
             <button
