@@ -60,14 +60,14 @@ export function MultiSelectFilter({
           </div>
           <div className="border-t border-border my-1" />
           {options.map(item => (
-            <button
+            <div
               key={item}
-              className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
+              className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent cursor-pointer"
               onClick={() => toggle(item)}
             >
               <Checkbox checked={selected.includes(item)} className="pointer-events-none" />
               <span className="truncate">{item}</span>
-            </button>
+            </div>
           ))}
         </div>
       </PopoverContent>
