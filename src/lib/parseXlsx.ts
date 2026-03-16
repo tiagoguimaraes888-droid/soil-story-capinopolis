@@ -188,115 +188,120 @@ export async function loadSoilData(): Promise<SoilRecord[]> {
   return deduplicateRecords(merged);
 }
 
+/**
+ * Mapeia o nome do indicador da planilha consolidada para o campo do SoilRecord.
+ * Formato do indicador: "NomeIndicador - Média/Mínimo/Máximo"
+ */
+function mapIndicatorToField(indicator: string): { field: keyof SoilRecord; } | null {
+  const lower = indicator.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  // Detecta sufixo: media, min, max
+  let suffix: '_media' | '_min' | '_max';
+  if (lower.includes('media')) suffix = '_media';
+  else if (lower.includes('minimo') || lower.includes('min')) suffix = '_min';
+  else if (lower.includes('maximo') || lower.includes('max')) suffix = '_max';
+  else return null;
+
+  // Mapeia indicador para prefixo
+  let prefix: string | null = null;
+  if (lower.includes('ctc')) prefix = 'ctc';
+  else if (lower.includes('ph cac') || lower.includes('ph(cac')) prefix = 'ph';
+  else if (lower.match(/\bv\s*\(%?\)/)) prefix = 'v';
+  else if (lower.match(/\bm\s*\(%?\)/) && !lower.includes('mg') && !lower.includes('magn') && !lower.includes('ca+mg') && !lower.includes('ca/mg')) prefix = 'm';
+  else if (lower.includes('h + al') || lower.includes('h+al')) prefix = 'h_al';
+  else if (lower.includes('ca/t')) prefix = 'ca_t';
+  else if (lower.includes('mg/t')) prefix = 'mg_t';
+  else if (lower.includes('k/t')) prefix = 'k_t';
+  else if (lower.includes('k mg') || lower.includes('k(mg') || lower.match(/\bk\b.*mg\/dm/)) prefix = 'k_mg';
+  else if (lower.includes('p res') || lower.includes('p(res') || lower.includes('presina')) prefix = 'p';
+  else if (lower.includes('ca/mg')) prefix = 'ca_mg';
+  else if (lower.includes('ca+mg')) return null; // não temos campo ca+mg
+  else if (lower.includes('calcio') || lower.includes('calcium')) prefix = 'calcio';
+  else if (lower.includes('magnesio') || lower.includes('magn')) prefix = 'magnesio';
+  else if (lower.includes('enxofre') || lower.includes('s-so4') || lower.includes('sulfur')) prefix = 'enxofre';
+  else return null;
+
+  return { field: `${prefix}${suffix}` as keyof SoilRecord };
+}
+
+function emptySoilRecord(produtor: string, ano: string, operacao: string, fazenda: string, campo: string): SoilRecord {
+  return {
+    produtor, ano, operacao, fazenda, campo,
+    ctc_media: 0, ctc_min: 0, ctc_max: 0,
+    ph_media: 0, ph_min: 0, ph_max: 0,
+    v_media: 0, v_min: 0, v_max: 0,
+    m_media: 0, m_min: 0, m_max: 0,
+    ca_t_media: 0, ca_t_min: 0, ca_t_max: 0,
+    mg_t_media: 0, mg_t_min: 0, mg_t_max: 0,
+    k_t_media: 0, k_t_min: 0, k_t_max: 0,
+    k_mg_media: 0, k_mg_min: 0, k_mg_max: 0,
+    p_media: 0, p_min: 0, p_max: 0,
+    ca_mg_media: 0, ca_mg_min: 0, ca_mg_max: 0,
+    calcio_media: 0, calcio_min: 0, calcio_max: 0,
+    magnesio_media: 0, magnesio_min: 0, magnesio_max: 0,
+    h_al_media: 0, h_al_min: 0, h_al_max: 0,
+    enxofre_media: 0, enxofre_min: 0, enxofre_max: 0,
+  };
+}
+
 async function loadXlsxData(): Promise<SoilRecord[]> {
   const response = await fetch('/data/relatorio_fertilidade.xlsx');
   const arrayBuffer = await response.arrayBuffer();
   const workbook = XLSX.read(arrayBuffer, { type: 'array' });
-  const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  const rows: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
 
-  const records: SoilRecord[] = [];
-  let currentProdutor = '';
-  let currentAno = '';
-  let currentOperacao = '';
-  let currentFazenda = '';
-  let isDataSection = false;
-  let is020 = false;
-
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i];
-    if (!row || row.length < 2) continue;
-
-    const cell0 = String(row[0] || '').trim();
-    const cell1 = String(row[1] || '').trim();
-
-    if (cell0 === 'Produtor:') {
-      currentProdutor = normalizeName(cell1);
-      isDataSection = false;
-      continue;
-    }
-    if (cell0 === 'Ano:') {
-      currentAno = cell1;
-      isDataSection = false;
-      continue;
-    }
-    if (cell0 === 'Operação:') {
-      currentOperacao = cell1;
-      is020 = currentOperacao.includes('0-20');
-      isDataSection = false;
-      continue;
-    }
-    if (cell0 === 'Fazenda' && cell1 === 'Campo') {
-      isDataSection = true;
-      continue;
-    }
-    if (cell0 === '' && (cell1 === '' || cell1.includes('mmol') || cell1.includes('7,0'))) continue;
-    if (cell0.startsWith('Dados alterados')) continue;
-    if (cell1 === 'Totais' || (cell0 === '' && cell1 === '')) continue;
-    if (cell0 === '' && (cell1 === 'Médio' || cell1 === 'Mínimo')) continue;
-    if (!isDataSection) continue;
-    if (!currentProdutor || !currentAno) continue;
-
-    if (cell0) currentFazenda = normalizeName(cell0);
-    const campo = normalizeName(cell1);
-    if (!campo || campo === 'TOTAIS') continue;
-
-    const num = (idx: number): number => {
-      const v = row[idx];
-      if (v === undefined || v === null || v === '') return 0;
-      const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.'));
-      return isNaN(n) ? 0 : n;
-    };
-
-    const record: SoilRecord = {
-      produtor: currentProdutor,
-      ano: currentAno,
-      operacao: currentOperacao,
-      fazenda: currentFazenda,
-      campo,
-      ctc_media: num(2), ctc_min: num(3), ctc_max: num(4),
-      ph_media: num(5), ph_min: num(6), ph_max: num(7),
-      v_media: num(8), v_min: num(9), v_max: num(10),
-      m_media: num(11), m_min: num(12), m_max: num(13),
-      ca_t_media: is020 ? num(17) : num(14),
-      ca_t_min: is020 ? num(18) : num(15),
-      ca_t_max: is020 ? num(19) : num(16),
-      mg_t_media: is020 ? num(20) : num(17),
-      mg_t_min: is020 ? num(21) : num(18),
-      mg_t_max: is020 ? num(22) : num(19),
-      k_t_media: is020 ? num(23) : num(20),
-      k_t_min: is020 ? num(24) : num(21),
-      k_t_max: is020 ? num(25) : num(22),
-      k_mg_media: is020 ? num(26) : num(23),
-      k_mg_min: is020 ? num(27) : num(24),
-      k_mg_max: is020 ? num(28) : num(25),
-      p_media: is020 ? num(29) : num(26),
-      p_min: is020 ? num(30) : num(27),
-      p_max: is020 ? num(31) : num(28),
-      ca_mg_media: is020 ? num(32) : 0,
-      ca_mg_min: is020 ? num(33) : 0,
-      ca_mg_max: is020 ? num(34) : 0,
-      calcio_media: is020 ? num(35) : num(32),
-      calcio_min: is020 ? num(36) : num(33),
-      calcio_max: is020 ? num(37) : num(34),
-      magnesio_media: is020 ? num(38) : num(35),
-      magnesio_min: is020 ? num(39) : num(36),
-      magnesio_max: is020 ? num(40) : num(37),
-      h_al_media: is020 ? num(14) : 0,
-      h_al_min: is020 ? num(15) : 0,
-      h_al_max: is020 ? num(16) : 0,
-      enxofre_media: is020 ? 0 : num(29),
-      enxofre_min: is020 ? 0 : num(30),
-      enxofre_max: is020 ? 0 : num(31),
-    };
-
-    const hasData = record.ctc_media > 0 || record.ph_media > 0 || record.v_media > 0;
-    if (hasData) {
-      records.push(record);
+  // Procura a aba que contém dados (pode ser a primeira ou a segunda)
+  let rows: any[][] = [];
+  for (const sheetName of workbook.SheetNames) {
+    const sheet = workbook.Sheets[sheetName];
+    const sheetRows: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+    // Detecta se é a aba de dados procurando o header "Cliente"
+    const headerRow = sheetRows.find(r => String(r[0] || '').trim().toLowerCase() === 'cliente');
+    if (headerRow) {
+      rows = sheetRows;
+      break;
     }
   }
 
-  return records;
+  if (rows.length === 0) return [];
+
+  // Encontra a linha de cabeçalho
+  let headerIdx = rows.findIndex(r => String(r[0] || '').trim().toLowerCase() === 'cliente');
+  if (headerIdx < 0) return [];
+
+  // Pivota os dados: agrupa por (cliente, ano, operação, fazenda, talhão)
+  const recordMap = new Map<string, SoilRecord>();
+
+  for (let i = headerIdx + 1; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || row.length < 8) continue;
+
+    const cliente = normalizeName(String(row[0] || '').trim());
+    const ano = String(row[1] || '').trim();
+    const operacao = String(row[2] || '').trim();
+    const fazenda = normalizeName(String(row[3] || '').trim());
+    const talhao = normalizeName(String(row[4] || '').trim());
+    const indicador = String(row[5] || '').trim();
+    // col 6 = unidade (ignorado)
+    const valor = parseFloat(String(row[7] || '0').replace(',', '.')) || 0;
+
+    if (!cliente || !ano || !talhao || !indicador) continue;
+
+    const key = `${cliente}|${ano}|${operacao}|${fazenda}|${talhao}`;
+
+    if (!recordMap.has(key)) {
+      recordMap.set(key, emptySoilRecord(cliente, ano, operacao, fazenda, talhao));
+    }
+
+    const mapping = mapIndicatorToField(indicador);
+    if (mapping) {
+      (recordMap.get(key)! as any)[mapping.field] = valor;
+    }
+  }
+
+  // Filtra registros sem dados numéricos
+  return Array.from(recordMap.values()).filter(r =>
+    r.ctc_media > 0 || r.ph_media > 0 || r.v_media > 0
+  );
 }
 
 export function getUniqueValues(records: SoilRecord[], key: keyof SoilRecord): string[] {
