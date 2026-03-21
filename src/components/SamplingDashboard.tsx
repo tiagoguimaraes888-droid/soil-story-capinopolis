@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { loadSamplingData, SamplingRecord, getDaysAgo, getUrgencyLevel } from '@/lib/parseSampling';
-import { Loader2, AlertTriangle, CheckCircle2, Clock, MapPin, Users, FlaskConical, BarChart3 } from 'lucide-react';
+import { Loader2, AlertTriangle, CheckCircle2, Clock, MapPin, Users, FlaskConical, BarChart3, Globe } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -31,6 +31,7 @@ const urgencyLabels = {
 export function SamplingDashboard() {
   const [data, setData] = useState<SamplingRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedRegioes, setSelectedRegioes] = useState<string[]>([]);
   const [selectedClientes, setSelectedClientes] = useState<string[]>([]);
   const [selectedFazendas, setSelectedFazendas] = useState<string[]>([]);
   const [selectedAmostradores, setSelectedAmostradores] = useState<string[]>([]);
@@ -43,33 +44,45 @@ export function SamplingDashboard() {
     });
   }, []);
 
-  const clientes = useMemo(() => [...new Set(data.map(r => r.cliente))].filter(Boolean).sort(), [data]);
+  const regioes = useMemo(() => [...new Set(data.map(r => r.regiao))].filter(Boolean).sort(), [data]);
+  const clientes = useMemo(() => {
+    const f = data.filter(r => selectedRegioes.length === 0 || selectedRegioes.includes(r.regiao));
+    return [...new Set(f.map(r => r.cliente))].filter(Boolean).sort();
+  }, [data, selectedRegioes]);
   const fazendas = useMemo(() => {
-    const f = data.filter(r => selectedClientes.length === 0 || selectedClientes.includes(r.cliente));
+    const f = data.filter(r =>
+      (selectedRegioes.length === 0 || selectedRegioes.includes(r.regiao)) &&
+      (selectedClientes.length === 0 || selectedClientes.includes(r.cliente))
+    );
     return [...new Set(f.map(r => r.fazenda))].filter(Boolean).sort();
-  }, [data, selectedClientes]);
+  }, [data, selectedRegioes, selectedClientes]);
   const amostradores = useMemo(() => [...new Set(data.map(r => r.amostrador))].filter(Boolean).sort(), [data]);
   const statuses = useMemo(() => [...new Set(data.map(r => r.status))].sort(), [data]);
 
   const filtered = useMemo(() => data.filter(r =>
+    (selectedRegioes.length === 0 || selectedRegioes.includes(r.regiao)) &&
     (selectedClientes.length === 0 || selectedClientes.includes(r.cliente)) &&
     (selectedFazendas.length === 0 || selectedFazendas.includes(r.fazenda)) &&
     (selectedAmostradores.length === 0 || selectedAmostradores.includes(r.amostrador)) &&
     (selectedStatus.length === 0 || selectedStatus.includes(r.status))
-  ), [data, selectedClientes, selectedFazendas, selectedAmostradores, selectedStatus]);
+  ), [data, selectedRegioes, selectedClientes, selectedFazendas, selectedAmostradores, selectedStatus]);
 
-  // Stats
-  const totalArea = filtered.reduce((s, r) => s + r.areaProjeto, 0);
-  const areaColetada = filtered.filter(r => r.status === 'Concluído').reduce((s, r) => s + r.areaProjeto, 0);
-  const areaPendente = filtered.filter(r => r.status === 'Pendente').reduce((s, r) => s + r.areaProjeto, 0);
-  const areaLab = filtered.filter(r => r.dataEnvioLab).reduce((s, r) => s + (r.areaOficial || r.areaProjeto), 0);
-  const totalPontos = filtered.reduce((s, r) => s + r.totalPontos, 0);
-  const pontosColetados = filtered.reduce((s, r) => s + r.totalColetado, 0);
+  // Only records that need sampling (exclude S/ ANÁLISE / REC. S/ AMOSTRAGEM)
+  const filteredComAmostragem = useMemo(() => filtered.filter(r => !r.semAmostragem), [filtered]);
+
+  // Stats - only count areas that need sampling
+  const totalArea = filteredComAmostragem.reduce((s, r) => s + r.areaProjeto, 0);
+  const areaColetada = filteredComAmostragem.filter(r => r.status === 'Concluído').reduce((s, r) => s + r.areaProjeto, 0);
+  const areaPendente = filteredComAmostragem.filter(r => r.status === 'Pendente').reduce((s, r) => s + r.areaProjeto, 0);
+  const areaLab = filteredComAmostragem.filter(r => r.dataEnvioLab).reduce((s, r) => s + (r.areaOficial || r.areaProjeto), 0);
+  const totalPontos = filteredComAmostragem.reduce((s, r) => s + r.totalPontos, 0);
+  const pontosColetados = filteredComAmostragem.reduce((s, r) => s + r.totalColetado, 0);
+  const areaSemAmostragem = filtered.filter(r => r.semAmostragem).reduce((s, r) => s + r.areaProjeto, 0);
 
   // Sampler stats
   const samplerStats = useMemo(() => {
     const map: Record<string, { pontos: number; areas: number; talhoes: number }> = {};
-    filtered.forEach(r => {
+    filteredComAmostragem.forEach(r => {
       const samplers = [
         { name: 'ARTUR', pts: r.pontosArtur },
         { name: 'BRENO', pts: r.pontosBruno },
@@ -86,23 +99,27 @@ export function SamplingDashboard() {
       });
     });
     return Object.entries(map).sort((a, b) => b[1].pontos - a[1].pontos);
-  }, [filtered]);
+  }, [filteredComAmostragem]);
 
-  // Urgent areas
+  // Urgent areas - only areas that need sampling
   const urgentAreas = useMemo(() => {
-    return filtered
+    return filteredComAmostragem
       .filter(r => r.status === 'Pendente')
       .map(r => ({ ...r, urgency: getUrgencyLevel(r)!, daysAgo: getDaysAgo(r.dataLiberacao) }))
       .sort((a, b) => (b.daysAgo ?? -1) - (a.daysAgo ?? -1));
-  }, [filtered]);
+  }, [filteredComAmostragem]);
 
   // Client summary
   const clientSummary = useMemo(() => {
-    const map: Record<string, { total: number; coletada: number; pendente: number; lab: number; talhoes: number }> = {};
+    const map: Record<string, { total: number; coletada: number; pendente: number; lab: number; talhoes: number; semAmostragem: number }> = {};
     filtered.forEach(r => {
-      if (!map[r.cliente]) map[r.cliente] = { total: 0, coletada: 0, pendente: 0, lab: 0, talhoes: 0 };
-      map[r.cliente].total += r.areaProjeto;
+      if (!map[r.cliente]) map[r.cliente] = { total: 0, coletada: 0, pendente: 0, lab: 0, talhoes: 0, semAmostragem: 0 };
       map[r.cliente].talhoes += 1;
+      if (r.semAmostragem) {
+        map[r.cliente].semAmostragem += r.areaProjeto;
+        return;
+      }
+      map[r.cliente].total += r.areaProjeto;
       if (r.status === 'Concluído') map[r.cliente].coletada += r.areaProjeto;
       if (r.status === 'Pendente') map[r.cliente].pendente += r.areaProjeto;
       if (r.dataEnvioLab) map[r.cliente].lab += r.areaOficial || r.areaProjeto;
@@ -125,6 +142,7 @@ export function SamplingDashboard() {
     <div className="space-y-6">
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">
+        <MultiSelectFilter label="Região" allLabel="Todas" options={regioes} selected={selectedRegioes} onSelectionChange={setSelectedRegioes} width="w-[200px]" />
         <MultiSelectFilter label="Clientes" allLabel="Todos" options={clientes} selected={selectedClientes} onSelectionChange={setSelectedClientes} width="w-[240px]" />
         <MultiSelectFilter label="Fazendas" allLabel="Todas" options={fazendas} selected={selectedFazendas} onSelectionChange={setSelectedFazendas} width="w-[240px]" />
         <MultiSelectFilter label="Amostradores" allLabel="Todos" options={amostradores} selected={selectedAmostradores} onSelectionChange={setSelectedAmostradores} width="w-[200px]" />
@@ -132,10 +150,10 @@ export function SamplingDashboard() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
         <Card>
           <CardContent className="p-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><MapPin className="h-3.5 w-3.5" /> Área Total</div>
+            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><MapPin className="h-3.5 w-3.5" /> Área p/ Coleta</div>
             <p className="text-xl font-bold">{totalArea.toFixed(0)} ha</p>
           </CardContent>
         </Card>
@@ -172,13 +190,20 @@ export function SamplingDashboard() {
             <p className="text-xs text-muted-foreground">{totalPontos > 0 ? ((pontosColetados / totalPontos) * 100).toFixed(1) : 0}%</p>
           </CardContent>
         </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><Globe className="h-3.5 w-3.5" /> S/ Amostragem</div>
+            <p className="text-xl font-bold">{areaSemAmostragem.toFixed(0)} ha</p>
+          </CardContent>
+        </Card>
       </div>
 
       <Tabs defaultValue="urgentes" className="space-y-4">
-        <TabsList className="bg-muted">
-          <TabsTrigger value="urgentes">🚨 Alertas de Urgência</TabsTrigger>
+        <TabsList className="bg-muted flex-wrap h-auto gap-1 p-1">
+          <TabsTrigger value="urgentes">🚨 Alertas</TabsTrigger>
           <TabsTrigger value="amostradores">👷 Amostradores</TabsTrigger>
           <TabsTrigger value="clientes">📊 Por Cliente</TabsTrigger>
+          <TabsTrigger value="geoprocessamento">🌐 Geoprocessamento</TabsTrigger>
           <TabsTrigger value="detalhes">📋 Detalhes</TabsTrigger>
         </TabsList>
 
@@ -199,6 +224,7 @@ export function SamplingDashboard() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Urgência</TableHead>
+                      <TableHead>Região</TableHead>
                       <TableHead>Cliente</TableHead>
                       <TableHead>Fazenda</TableHead>
                       <TableHead>Talhão</TableHead>
@@ -216,6 +242,7 @@ export function SamplingDashboard() {
                             {urgencyLabels[r.urgency] || '-'}
                           </Badge>
                         </TableCell>
+                        <TableCell className="text-xs">{r.regiao}</TableCell>
                         <TableCell className="font-medium">{r.cliente}</TableCell>
                         <TableCell>{r.fazenda}</TableCell>
                         <TableCell>{r.talhao}</TableCell>
@@ -270,32 +297,108 @@ export function SamplingDashboard() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Cliente</TableHead>
+                    <TableHead>Região</TableHead>
                     <TableHead className="text-right">Talhões</TableHead>
-                    <TableHead className="text-right">Área Total (ha)</TableHead>
+                    <TableHead className="text-right">Área Coleta (ha)</TableHead>
                     <TableHead className="text-right">Coletada (ha)</TableHead>
                     <TableHead className="text-right">Pendente (ha)</TableHead>
                     <TableHead className="text-right">Enviado Lab (ha)</TableHead>
+                    <TableHead className="text-right">S/ Amostr. (ha)</TableHead>
                     <TableHead className="text-right">% Concluído</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {clientSummary.map(([name, s]) => (
-                    <TableRow key={name}>
-                      <TableCell className="font-medium">{name}</TableCell>
-                      <TableCell className="text-right">{s.talhoes}</TableCell>
-                      <TableCell className="text-right">{s.total.toFixed(0)}</TableCell>
-                      <TableCell className="text-right text-green-600">{s.coletada.toFixed(0)}</TableCell>
-                      <TableCell className="text-right text-destructive font-bold">{s.pendente.toFixed(0)}</TableCell>
-                      <TableCell className="text-right text-blue-600">{s.lab.toFixed(0)}</TableCell>
-                      <TableCell className="text-right">
-                        <Badge variant={s.total > 0 && s.coletada / s.total >= 1 ? 'default' : 'secondary'}>
-                          {s.total > 0 ? ((s.coletada / s.total) * 100).toFixed(0) : 0}%
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {clientSummary.map(([name, s]) => {
+                    const clienteRegiao = filtered.find(r => r.cliente === name)?.regiao || '';
+                    return (
+                      <TableRow key={name}>
+                        <TableCell className="font-medium">{name}</TableCell>
+                        <TableCell className="text-xs">{clienteRegiao}</TableCell>
+                        <TableCell className="text-right">{s.talhoes}</TableCell>
+                        <TableCell className="text-right">{s.total.toFixed(0)}</TableCell>
+                        <TableCell className="text-right text-green-600">{s.coletada.toFixed(0)}</TableCell>
+                        <TableCell className="text-right text-destructive font-bold">{s.pendente.toFixed(0)}</TableCell>
+                        <TableCell className="text-right text-blue-600">{s.lab.toFixed(0)}</TableCell>
+                        <TableCell className="text-right text-muted-foreground">{s.semAmostragem.toFixed(0)}</TableCell>
+                        <TableCell className="text-right">
+                          <Badge variant={s.total > 0 && s.coletada / s.total >= 1 ? 'default' : 'secondary'}>
+                            {s.total > 0 ? ((s.coletada / s.total) * 100).toFixed(0) : 0}%
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Geoprocessamento Tab */}
+        <TabsContent value="geoprocessamento" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Globe className="h-5 w-5 text-primary" />
+                Controle de Geoprocessamento
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Região</TableHead>
+                      <TableHead>Cliente</TableHead>
+                      <TableHead>Fazenda</TableHead>
+                      <TableHead>Talhão</TableHead>
+                      <TableHead className="text-right">Área (ha)</TableHead>
+                      <TableHead>Envio Lab</TableHead>
+                      <TableHead>Receb. Laudos</TableHead>
+                      <TableHead>Lanç. Resultados</TableHead>
+                      <TableHead>Geração Cálculos</TableHead>
+                      <TableHead>Recomendações</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filtered
+                      .filter(r => !r.semAmostragem)
+                      .map((r, i) => {
+                        const steps = [
+                          r.dataEnvioLab,
+                          r.dataRecebimentoLaudos,
+                          r.dataLancamentoResultados,
+                          r.dataGeracaoEquacoes,
+                          r.dataRecomendacoes,
+                        ];
+                        const completedSteps = steps.filter(Boolean).length;
+                        const geoStatus = completedSteps === 0 ? 'Aguardando' :
+                          completedSteps === 5 ? 'Concluído' : `${completedSteps}/5`;
+
+                        return (
+                          <TableRow key={i}>
+                            <TableCell className="text-xs">{r.regiao}</TableCell>
+                            <TableCell className="font-medium text-xs">{r.cliente}</TableCell>
+                            <TableCell className="text-xs">{r.fazenda}</TableCell>
+                            <TableCell className="text-xs">{r.talhao}</TableCell>
+                            <TableCell className="text-right text-xs">{r.areaProjeto.toFixed(1)}</TableCell>
+                            <TableCell className="text-xs">{formatDate(r.dataEnvioLab)}</TableCell>
+                            <TableCell className="text-xs">{formatDate(r.dataRecebimentoLaudos)}</TableCell>
+                            <TableCell className="text-xs">{formatDate(r.dataLancamentoResultados)}</TableCell>
+                            <TableCell className="text-xs">{formatDate(r.dataGeracaoEquacoes)}</TableCell>
+                            <TableCell className="text-xs">{formatDate(r.dataRecomendacoes)}</TableCell>
+                            <TableCell>
+                              <Badge variant={completedSteps === 5 ? 'default' : completedSteps === 0 ? 'destructive' : 'secondary'} className="text-xs">
+                                {geoStatus}
+                              </Badge>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                  </TableBody>
+                </Table>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
@@ -308,9 +411,11 @@ export function SamplingDashboard() {
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead>Região</TableHead>
                       <TableHead>Cliente</TableHead>
                       <TableHead>Fazenda</TableHead>
                       <TableHead>Talhão</TableHead>
+                      <TableHead>Tipo</TableHead>
                       <TableHead className="text-right">Área (ha)</TableHead>
                       <TableHead className="text-right">Pontos</TableHead>
                       <TableHead>Status</TableHead>
@@ -322,12 +427,18 @@ export function SamplingDashboard() {
                   </TableHeader>
                   <TableBody>
                     {filtered.map((r, i) => (
-                      <TableRow key={i}>
+                      <TableRow key={i} className={r.semAmostragem ? 'opacity-60' : ''}>
+                        <TableCell className="text-xs">{r.regiao}</TableCell>
                         <TableCell className="font-medium text-xs">{r.cliente}</TableCell>
                         <TableCell className="text-xs">{r.fazenda}</TableCell>
                         <TableCell className="text-xs">{r.talhao}</TableCell>
+                        <TableCell className="text-xs">
+                          {r.semAmostragem ? (
+                            <Badge variant="outline" className="text-xs">S/ Amostr.</Badge>
+                          ) : r.servico}
+                        </TableCell>
                         <TableCell className="text-right text-xs">{r.areaProjeto.toFixed(1)}</TableCell>
-                        <TableCell className="text-right text-xs">{r.totalColetado}/{r.totalPontos}</TableCell>
+                        <TableCell className="text-right text-xs">{r.semAmostragem ? '-' : `${r.totalColetado}/${r.totalPontos}`}</TableCell>
                         <TableCell>
                           <Badge variant={r.status === 'Concluído' ? 'default' : r.status === 'Pendente' ? 'destructive' : 'secondary'} className="text-xs">
                             {r.status}
