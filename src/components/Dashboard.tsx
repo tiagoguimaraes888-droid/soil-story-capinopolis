@@ -248,64 +248,16 @@ export function Dashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-50 border-b border-border bg-card/80 backdrop-blur-md">
-        <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8">
-          <div className="flex h-auto py-3 flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
-                <Leaf className="h-5 w-5 text-primary-foreground" />
-              </div>
-              <div>
-                <h1 className="text-lg font-bold leading-tight">TESA</h1>
-                <p className="text-xs text-muted-foreground">Agricultura de Precisão</p>
-              </div>
-            </div>
-            <div className="ml-auto flex flex-wrap items-center gap-2">
-              <MultiSelectFilter
-                label="Produtores"
-                allLabel="Todos os Produtores"
-                options={producers}
-                selected={selectedProdutores}
-                onSelectionChange={setSelectedProdutores}
-                width="w-[240px]"
-              />
-              <MultiSelectFilter
-                label="Profundidade"
-                allLabel="Todas as Profundidades"
-                options={depthLayers}
-                selected={selectedDepths}
-                onSelectionChange={setSelectedDepths}
-                width="w-[240px]"
-              />
-              <MultiSelectFilter
-                label="Fazendas"
-                allLabel="Todas as Fazendas"
-                options={fazendas}
-                selected={selectedFazendas}
-                onSelectionChange={setSelectedFazendas}
-                width="w-[240px]"
-              />
-              <MultiSelectFilter
-                label="Talhões"
-                allLabel="Todos os Talhões"
-                options={talhoes}
-                selected={selectedTalhoes}
-                onSelectionChange={setSelectedTalhoes}
-                width="w-[240px]"
-              />
-              <MultiSelectFilter
-                label="Safras"
-                allLabel="Todas as Safras"
-                options={allSafras}
-                selected={selectedSafras}
-                onSelectionChange={setSelectedSafras}
-                width="w-[240px]"
-              />
-            </div>
-          </div>
+    <div className="bg-background">
+      <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8 py-4 border-b border-border">
+        <div className="flex flex-wrap items-center gap-2">
+          <MultiSelectFilter label="Produtores" allLabel="Todos os Produtores" options={producers} selected={selectedProdutores} onSelectionChange={setSelectedProdutores} width="w-[240px]" />
+          <MultiSelectFilter label="Profundidade" allLabel="Todas as Profundidades" options={depthLayers} selected={selectedDepths} onSelectionChange={setSelectedDepths} width="w-[240px]" />
+          <MultiSelectFilter label="Fazendas" allLabel="Todas as Fazendas" options={fazendas} selected={selectedFazendas} onSelectionChange={setSelectedFazendas} width="w-[240px]" />
+          <MultiSelectFilter label="Talhões" allLabel="Todos os Talhões" options={talhoes} selected={selectedTalhoes} onSelectionChange={setSelectedTalhoes} width="w-[240px]" />
+          <MultiSelectFilter label="Safras" allLabel="Todas as Safras" options={allSafras} selected={selectedSafras} onSelectionChange={setSelectedSafras} width="w-[240px]" />
         </div>
-      </header>
+      </div>
 
       <main className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         {latestStats && (
