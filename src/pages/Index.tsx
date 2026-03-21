@@ -1,7 +1,63 @@
+import { useState } from 'react';
 import { Dashboard } from '@/components/Dashboard';
+import { SamplingDashboard } from '@/components/SamplingDashboard';
+import { Leaf, ClipboardList } from 'lucide-react';
 
 const Index = () => {
-  return <Dashboard />;
+  const [activeModule, setActiveModule] = useState<'fertilidade' | 'amostragem'>('fertilidade');
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="sticky top-0 z-50 border-b border-border bg-card/80 backdrop-blur-md">
+        <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8">
+          <div className="flex h-14 items-center gap-4">
+            <div className="flex items-center gap-2">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
+                <Leaf className="h-5 w-5 text-primary-foreground" />
+              </div>
+              <div>
+                <h1 className="text-lg font-bold leading-tight">TESA</h1>
+                <p className="text-xs text-muted-foreground">Agricultura de Precisão</p>
+              </div>
+            </div>
+
+            <nav className="ml-6 flex gap-1">
+              <button
+                onClick={() => setActiveModule('fertilidade')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  activeModule === 'fertilidade'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                }`}
+              >
+                <Leaf className="h-4 w-4" />
+                Fertilidade do Solo
+              </button>
+              <button
+                onClick={() => setActiveModule('amostragem')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  activeModule === 'amostragem'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                }`}
+              >
+                <ClipboardList className="h-4 w-4" />
+                Controle de Amostragem
+              </button>
+            </nav>
+          </div>
+        </div>
+      </header>
+
+      {activeModule === 'fertilidade' ? (
+        <Dashboard />
+      ) : (
+        <main className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8 py-6">
+          <SamplingDashboard />
+        </main>
+      )}
+    </div>
+  );
 };
 
 export default Index;
