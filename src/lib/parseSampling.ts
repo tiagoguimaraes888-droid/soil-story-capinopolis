@@ -4,12 +4,14 @@ import { normalizeName } from './normalizeName';
 export interface SamplingRecord {
   pedido: string;
   projeto: string;
+  regiao: string;
   cliente: string;
   fazenda: string;
   talhao: string;
   safra: string;
   tipoAnalise: string;
   servico: string;
+  semAmostragem: boolean;
   areaProjeto: number;
   pontos020: number;
   pontos2040: number;
@@ -26,6 +28,11 @@ export interface SamplingRecord {
   areaOficial: number;
   dataEnvioLab: string | null;
   dataEntregaLab: string | null;
+  // Geoprocessamento
+  dataRecebimentoLaudos: string | null;
+  dataLancamentoResultados: string | null;
+  dataGeracaoEquacoes: string | null;
+  dataRecomendacoes: string | null;
   observacoes: string;
 }
 
@@ -38,7 +45,6 @@ function excelDateToStr(val: any): string | null {
   }
   const s = String(val).trim();
   if (!s || s === '0') return null;
-  // Try parse M/D/YY
   const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
   if (m) {
     let y = parseInt(m[3]);
@@ -46,6 +52,13 @@ function excelDateToStr(val: any): string | null {
     return `${y}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`;
   }
   return s;
+}
+
+function getRegiao(projeto: string): string {
+  const p = projeto.toUpperCase().trim();
+  if (p === 'CAP') return 'CAPINÓPOLIS';
+  if (p.startsWith('P')) return 'PARACATU';
+  return p || 'OUTROS';
 }
 
 export async function loadSamplingData(): Promise<SamplingRecord[]> {
@@ -69,12 +82,15 @@ export async function loadSamplingData(): Promise<SamplingRecord[]> {
     const status = String(r[21] || '').trim();
     if (!['Concluído', 'Pendente', 'Parcial'].includes(status)) continue;
 
+    const tipoAnalise = String(r[6] || '').trim();
+    const servico = String(r[7] || '').trim();
+    const semAmostragem = tipoAnalise === 'S/ ANÁLISE' || servico === 'REC. S/ AMOSTRAGEM';
+
     const pontosArtur = Number(r[14]) || 0;
     const pontosBruno = Number(r[15]) || 0;
     const pontosCarlos = Number(r[16]) || 0;
     const pontosWillian = Number(r[17]) || 0;
 
-    // Determine main sampler
     const samplerMap = [
       { name: 'ARTUR', pts: pontosArtur },
       { name: 'BRENO', pts: pontosBruno },
@@ -83,16 +99,19 @@ export async function loadSamplingData(): Promise<SamplingRecord[]> {
     ];
     const mainSampler = samplerMap.reduce((a, b) => a.pts >= b.pts ? a : b).name;
     const backupResp = String(r[23] || '').trim();
+    const projeto = String(r[1] || '').trim();
 
     records.push({
       pedido: String(r[0] || ''),
-      projeto: String(r[1] || ''),
+      projeto,
+      regiao: getRegiao(projeto),
       cliente,
       fazenda: normalizeName(String(r[3] || '').trim()),
       talhao: normalizeName(String(r[4] || '').trim()),
       safra: String(r[5] || '').trim(),
-      tipoAnalise: String(r[6] || '').trim(),
-      servico: String(r[7] || '').trim(),
+      tipoAnalise,
+      servico,
+      semAmostragem,
       areaProjeto: Number(r[8]) || 0,
       pontos020: Number(r[9]) || 0,
       pontos2040: Number(r[10]) || 0,
@@ -108,7 +127,12 @@ export async function loadSamplingData(): Promise<SamplingRecord[]> {
       status: status as SamplingRecord['status'],
       areaOficial: Number(r[24]) || 0,
       dataEnvioLab: excelDateToStr(r[25]),
-      dataEntregaLab: excelDateToStr(r[27]),
+      dataEntregaLab: excelDateToStr(r[28]),
+      // Geoprocessamento columns
+      dataRecebimentoLaudos: excelDateToStr(r[29]),
+      dataLancamentoResultados: excelDateToStr(r[31]),
+      dataGeracaoEquacoes: excelDateToStr(r[33]),
+      dataRecomendacoes: excelDateToStr(r[35]),
       observacoes: String(r[44] || '').trim(),
     });
   }
