@@ -29,7 +29,7 @@ function quantile(sorted: number[], q: number): number {
 
 export function calcBoxPlotData(label: string, values: number[]): BoxPlotData | null {
   const filtered = values.filter(v => v > 0);
-  if (filtered.length < 3) return null;
+  if (filtered.length === 0) return null;
 
   const sorted = [...filtered].sort((a, b) => a - b);
   const q1 = quantile(sorted, 0.25);
