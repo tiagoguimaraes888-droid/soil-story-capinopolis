@@ -241,31 +241,96 @@ function emptySoilRecord(produtor: string, ano: string, operacao: string, fazend
   };
 }
 
+/** Mapeamento de colunas do formato wide para campos do SoilRecord */
+const WIDE_COLUMN_MAP: Record<string, keyof SoilRecord> = {
+  'CTC_7_0_T_media': 'ctc_media', 'CTC_7_0_T_min': 'ctc_min', 'CTC_7_0_T_max': 'ctc_max',
+  'pH_CaCl_media': 'ph_media', 'pH_CaCl_min': 'ph_min', 'pH_CaCl_max': 'ph_max',
+  'V_pct_media': 'v_media', 'V_pct_min': 'v_min', 'V_pct_max': 'v_max',
+  'm_pct_media': 'm_media', 'm_pct_min': 'm_min', 'm_pct_max': 'm_max',
+  'H_Al_media': 'h_al_media', 'H_Al_min': 'h_al_min', 'H_Al_max': 'h_al_max',
+  'Ca_T_media': 'ca_t_media', 'Ca_T_min': 'ca_t_min', 'Ca_T_max': 'ca_t_max',
+  'Mg_T_media': 'mg_t_media', 'Mg_T_min': 'mg_t_min', 'Mg_T_max': 'mg_t_max',
+  'K_T_media': 'k_t_media', 'K_T_min': 'k_t_min', 'K_T_max': 'k_t_max',
+  'K_mg_dm3_media': 'k_mg_media', 'K_mg_dm3_min': 'k_mg_min', 'K_mg_dm3_max': 'k_mg_max',
+  'P_res_media': 'p_media', 'P_res_min': 'p_min', 'P_res_max': 'p_max',
+  'Ca_Mg_rel_media': 'ca_mg_media', 'Ca_Mg_rel_min': 'ca_mg_min', 'Ca_Mg_rel_max': 'ca_mg_max',
+  'Enxofre_media': 'enxofre_media', 'Enxofre_min': 'enxofre_min', 'Enxofre_max': 'enxofre_max',
+  'Calcio_media': 'calcio_media', 'Calcio_min': 'calcio_min', 'Calcio_max': 'calcio_max',
+  'Magnesio_media': 'magnesio_media', 'Magnesio_min': 'magnesio_min', 'Magnesio_max': 'magnesio_max',
+};
+
 async function loadXlsxData(): Promise<SoilRecord[]> {
   const response = await fetch('/data/relatorio_fertilidade.xlsx');
   const arrayBuffer = await response.arrayBuffer();
   const workbook = XLSX.read(arrayBuffer, { type: 'array' });
 
-  // Procura a aba que contém dados (pode ser a primeira ou a segunda)
+  // Procura a aba "Base consolidada" ou a primeira com header "Cliente"
   let rows: any[][] = [];
   for (const sheetName of workbook.SheetNames) {
     const sheet = workbook.Sheets[sheetName];
     const sheetRows: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
-    // Detecta se é a aba de dados procurando o header "Cliente"
     const headerRow = sheetRows.find(r => String(r[0] || '').trim().toLowerCase() === 'cliente');
     if (headerRow) {
       rows = sheetRows;
-      break;
+      // Prefere "Base consolidada"
+      if (sheetName.toLowerCase().includes('consolidad')) break;
     }
   }
 
   if (rows.length === 0) return [];
 
-  // Encontra a linha de cabeçalho
-  let headerIdx = rows.findIndex(r => String(r[0] || '').trim().toLowerCase() === 'cliente');
+  const headerIdx = rows.findIndex(r => String(r[0] || '').trim().toLowerCase() === 'cliente');
   if (headerIdx < 0) return [];
 
-  // Pivota os dados: agrupa por (cliente, ano, operação, fazenda, talhão)
+  const headers = rows[headerIdx].map((h: any) => String(h || '').trim());
+
+  // Detecta formato wide vs long
+  const isWide = headers.some(h => WIDE_COLUMN_MAP[h] !== undefined);
+
+  if (isWide) {
+    return loadWideFormat(rows, headerIdx, headers);
+  }
+  return loadLongFormat(rows, headerIdx);
+}
+
+function loadWideFormat(rows: any[][], headerIdx: number, headers: string[]): SoilRecord[] {
+  // Mapeia índice da coluna -> campo do SoilRecord
+  const colMap: { idx: number; field: keyof SoilRecord }[] = [];
+  headers.forEach((h, i) => {
+    const field = WIDE_COLUMN_MAP[h];
+    if (field) colMap.push({ idx: i, field });
+  });
+
+  const records: SoilRecord[] = [];
+
+  for (let i = headerIdx + 1; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || !row[0]) continue;
+
+    const cliente = normalizeName(String(row[0] || '').trim());
+    const ano = String(row[1] || '').trim();
+    const profundidade = String(row[2] || '').trim();
+    const fazenda = normalizeName(String(row[3] || '').trim());
+    const campo = normalizeName(String(row[4] || '').trim());
+
+    if (!cliente || !ano) continue;
+
+    const record = emptySoilRecord(cliente, ano, profundidade, fazenda, campo);
+
+    for (const { idx, field } of colMap) {
+      const val = parseFloat(String(row[idx] || '0').replace(',', '.')) || 0;
+      (record as any)[field] = val;
+    }
+
+    if (record.ctc_media > 0 || record.ph_media > 0 || record.v_media > 0) {
+      records.push(record);
+    }
+  }
+
+  return records;
+}
+
+function loadLongFormat(rows: any[][], headerIdx: number): SoilRecord[] {
   const recordMap = new Map<string, SoilRecord>();
 
   for (let i = headerIdx + 1; i < rows.length; i++) {
@@ -278,13 +343,11 @@ async function loadXlsxData(): Promise<SoilRecord[]> {
     const fazenda = normalizeName(String(row[3] || '').trim());
     const talhao = normalizeName(String(row[4] || '').trim());
     const indicador = String(row[5] || '').trim();
-    // col 6 = unidade (ignorado)
     const valor = parseFloat(String(row[7] || '0').replace(',', '.')) || 0;
 
     if (!cliente || !ano || !talhao || !indicador) continue;
 
     const key = `${cliente}|${ano}|${operacao}|${fazenda}|${talhao}`;
-
     if (!recordMap.has(key)) {
       recordMap.set(key, emptySoilRecord(cliente, ano, operacao, fazenda, talhao));
     }
@@ -295,7 +358,6 @@ async function loadXlsxData(): Promise<SoilRecord[]> {
     }
   }
 
-  // Filtra registros sem dados numéricos
   return Array.from(recordMap.values()).filter(r =>
     r.ctc_media > 0 || r.ph_media > 0 || r.v_media > 0
   );
