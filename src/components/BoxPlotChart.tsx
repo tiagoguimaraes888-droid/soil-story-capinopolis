@@ -46,6 +46,29 @@ export function calcBoxPlotData(label: string, values: number[]): BoxPlotData | 
   return { label, min: whiskerMin, q1, median, q3, max: whiskerMax, outliers, mean };
 }
 
+function buildSmoothPath(points: { x: number; y: number }[]): string {
+  if (points.length < 2) return '';
+  if (points.length === 2) {
+    return `M ${points[0].x},${points[0].y} L ${points[1].x},${points[1].y}`;
+  }
+  
+  let d = `M ${points[0].x},${points[0].y}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+    
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    
+    d += ` C ${cp1x},${cp1y} ${cp2x},${cp2y} ${p2.x},${p2.y}`;
+  }
+  return d;
+}
+
 export function BoxPlotChart({ title, unit, data }: BoxPlotChartProps) {
   const { globalMin, globalMax, chartData } = useMemo(() => {
     if (data.length === 0) return { globalMin: 0, globalMax: 1, chartData: [] };
@@ -79,6 +102,16 @@ export function BoxPlotChart({ title, unit, data }: BoxPlotChartProps) {
   const boxHeight = 36;
   const gap = 8;
   const svgHeight = chartData.length * (boxHeight + gap) + 30;
+  const showTrendLine = chartData.length >= 2;
+
+  // Build trend line points (median values)
+  const trendPoints = chartData.map((d, i) => {
+    const cy = i * (boxHeight + gap) + 5 + boxHeight / 2;
+    const x = 80 + toPercent(d.median) * 3.8;
+    return { x, y: cy };
+  });
+
+  const trendPath = showTrendLine ? buildSmoothPath(trendPoints) : '';
 
   return (
     <div className="card-agro p-4">
@@ -102,6 +135,18 @@ export function BoxPlotChart({ title, unit, data }: BoxPlotChartProps) {
             </g>
           );
         })}
+
+        {/* Smooth trend line connecting medians */}
+        {showTrendLine && trendPath && (
+          <path
+            d={trendPath}
+            fill="none"
+            stroke="hsl(20, 60%, 45%)"
+            strokeWidth="2"
+            strokeDasharray="6 3"
+            opacity="0.6"
+          />
+        )}
 
         {chartData.map((d, i) => {
           const y = i * (boxHeight + gap) + 5;
@@ -158,7 +203,7 @@ export function BoxPlotChart({ title, unit, data }: BoxPlotChartProps) {
           );
         })}
       </svg>
-      <div className="flex items-center gap-4 mt-2 text-[10px] text-muted-foreground justify-center">
+      <div className="flex items-center gap-4 mt-2 text-[10px] text-muted-foreground justify-center flex-wrap">
         <span className="flex items-center gap-1">
           <span className="inline-block w-3 h-0.5 bg-[hsl(20,60%,45%)]" /> Mediana
         </span>
@@ -168,6 +213,11 @@ export function BoxPlotChart({ title, unit, data }: BoxPlotChartProps) {
         <span className="flex items-center gap-1">
           <span className="inline-block w-3 h-3 rounded-sm bg-[hsl(142,40%,30%,0.15)] border border-[hsl(142,40%,30%)]" /> Q1-Q3
         </span>
+        {showTrendLine && (
+          <span className="flex items-center gap-1">
+            <span className="inline-block w-4 h-0 border-t-2 border-dashed border-[hsl(20,60%,45%)] opacity-60" /> Tendência
+          </span>
+        )}
       </div>
     </div>
   );
