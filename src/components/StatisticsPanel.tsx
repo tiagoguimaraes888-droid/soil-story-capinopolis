@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { SoilRecord, SOIL_ATTRIBUTES, sortYears, getUniqueValues } from '@/lib/parseXlsx';
 import { BoxPlotChart, calcBoxPlotData } from './BoxPlotChart';
 import { MultiSelectFilter } from './MultiSelectFilter';
