@@ -14,6 +14,8 @@ export function normalizeName(raw: string): string {
   s = s.replace(/^\d+\s*[-_.]\s*/, '');
   s = s.replace(/^0+\s+(?=\S)/, '');
   s = s.replace(/^0+(?=[A-Za-zÀ-ÿ])/, '');
+  // Remove zeros à esquerda em nomes que começam com dígitos (ex: "001" -> "1")
+  s = s.replace(/^0+(\d)/, '$1');
 
   // Correções comuns de codificação quebrada
   const replacements: Record<string, string> = {
