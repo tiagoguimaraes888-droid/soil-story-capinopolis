@@ -57,8 +57,9 @@ function excelDateToStr(val: any): string | null {
 function getRegiao(projeto: string): string {
   const p = projeto.toUpperCase().trim();
   if (p === 'CAP') return 'CAPINÓPOLIS';
-  if (p.startsWith('P')) return 'PARACATU';
-  return p || 'OUTROS';
+  if (p.startsWith('P') && /^P\d/.test(p)) return 'PARACATU';
+  if (p === '-' || !p) return 'OUTROS';
+  return p;
 }
 
 export async function loadSamplingData(): Promise<SamplingRecord[]> {

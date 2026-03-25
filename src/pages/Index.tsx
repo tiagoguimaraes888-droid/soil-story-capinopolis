@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Dashboard } from '@/components/Dashboard';
 import { SamplingDashboard } from '@/components/SamplingDashboard';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { Leaf, ClipboardList } from 'lucide-react';
 
 const Index = () => {
@@ -45,6 +46,10 @@ const Index = () => {
                 Controle de Amostragem
               </button>
             </nav>
+
+            <div className="ml-auto">
+              <ThemeToggle />
+            </div>
           </div>
         </div>
       </header>
