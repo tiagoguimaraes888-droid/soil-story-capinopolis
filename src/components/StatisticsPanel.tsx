@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { SoilRecord, SOIL_ATTRIBUTES, sortYears, getUniqueValues } from '@/lib/parseXlsx';
 import { BoxPlotChart, calcBoxPlotData } from './BoxPlotChart';
 import { MultiSelectFilter } from './MultiSelectFilter';
@@ -62,8 +62,8 @@ export function StatisticsPanel({ data, selectedAttributes }: StatisticsPanelPro
   const [selectedBoxPlotSafras, setSelectedBoxPlotSafras] = useState<string[]>([]);
 
   // Auto-select all safras on first load
-  useMemo(() => {
-    if (selectedBoxPlotSafras.length === 0 && allSafras.length > 0) {
+  useEffect(() => {
+    if (allSafras.length > 0) {
       setSelectedBoxPlotSafras(allSafras);
     }
   }, [allSafras]);
