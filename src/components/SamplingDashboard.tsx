@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { MultiSelectFilter } from '@/components/MultiSelectFilter';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LabelList, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from 'recharts';
 
 function formatDate(d: string | null) {
   if (!d) return '-';
@@ -261,6 +262,97 @@ export function SamplingDashboard() {
 
         {/* Samplers Tab */}
         <TabsContent value="amostradores" className="space-y-4">
+          {/* Performance Bar Charts */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Pontos Coletados por Amostrador</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={samplerStats.map(([name, s]) => ({ name, pontos: s.pontos }))} layout="vertical" margin={{ left: 10, right: 30 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis type="number" tick={{ fontSize: 12 }} />
+                    <YAxis type="category" dataKey="name" width={80} tick={{ fontSize: 12 }} />
+                    <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }} />
+                    <Bar dataKey="pontos" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} name="Pontos">
+                      <LabelList dataKey="pontos" position="right" formatter={(v: number) => v.toLocaleString()} style={{ fontSize: 12, fontWeight: 'bold' }} />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Área Equivalente (ha) por Amostrador</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={samplerStats.map(([name, s]) => ({ name, area: Math.round(s.areas) }))} layout="vertical" margin={{ left: 10, right: 30 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis type="number" tick={{ fontSize: 12 }} />
+                    <YAxis type="category" dataKey="name" width={80} tick={{ fontSize: 12 }} />
+                    <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }} />
+                    <Bar dataKey="area" fill="hsl(var(--chart-2))" radius={[0, 4, 4, 0]} name="Área (ha)">
+                      <LabelList dataKey="area" position="right" formatter={(v: number) => `${v.toLocaleString()} ha`} style={{ fontSize: 12, fontWeight: 'bold' }} />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Talhões chart */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">Talhões Atendidos por Amostrador</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={samplerStats.map(([name, s]) => ({ name, talhoes: s.talhoes }))} margin={{ left: 10, right: 30 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+                  <YAxis tick={{ fontSize: 12 }} />
+                  <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }} />
+                  <Bar dataKey="talhoes" fill="hsl(var(--chart-3))" radius={[4, 4, 0, 0]} name="Talhões">
+                    <LabelList dataKey="talhoes" position="top" style={{ fontSize: 12, fontWeight: 'bold' }} />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          {/* Rendimento - Pontos/dia estimation */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">Rendimento Comparativo (Pontos / Área / Talhões)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={350}>
+                <RadarChart data={(() => {
+                  const maxP = Math.max(...samplerStats.map(([,s]) => s.pontos), 1);
+                  const maxA = Math.max(...samplerStats.map(([,s]) => s.areas), 1);
+                  const maxT = Math.max(...samplerStats.map(([,s]) => s.talhoes), 1);
+                  return [
+                    { metric: 'Pontos', ...Object.fromEntries(samplerStats.map(([n, s]) => [n, Math.round(s.pontos / maxP * 100)])) },
+                    { metric: 'Área (ha)', ...Object.fromEntries(samplerStats.map(([n, s]) => [n, Math.round(s.areas / maxA * 100)])) },
+                    { metric: 'Talhões', ...Object.fromEntries(samplerStats.map(([n, s]) => [n, Math.round(s.talhoes / maxT * 100)])) },
+                  ];
+                })()}>
+                  <PolarGrid stroke="hsl(var(--border))" />
+                  <PolarAngleAxis dataKey="metric" tick={{ fontSize: 12 }} />
+                  <PolarRadiusAxis tick={{ fontSize: 10 }} domain={[0, 100]} />
+                  {samplerStats.map(([name], idx) => (
+                    <Radar key={name} name={name} dataKey={name} stroke={`hsl(var(--chart-${idx + 1}))`} fill={`hsl(var(--chart-${idx + 1}))`} fillOpacity={0.15} />
+                  ))}
+                  <Legend />
+                  <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }} />
+                </RadarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          {/* Summary cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {samplerStats.map(([name, stats]) => (
               <Card key={name}>
@@ -282,6 +374,10 @@ export function SamplingDashboard() {
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Talhões atendidos</span>
                     <span className="font-bold">{stats.talhoes}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Média pts/talhão</span>
+                    <span className="font-bold">{stats.talhoes > 0 ? (stats.pontos / stats.talhoes).toFixed(1) : 0}</span>
                   </div>
                 </CardContent>
               </Card>
