@@ -302,6 +302,7 @@ function loadWideFormat(rows: any[][], headerIdx: number, headers: string[]): So
   });
 
   const records: SoilRecord[] = [];
+  let skippedCount = 0;
 
   for (let i = headerIdx + 1; i < rows.length; i++) {
     const row = rows[i];
@@ -324,8 +325,19 @@ function loadWideFormat(rows: any[][], headerIdx: number, headers: string[]): So
 
     if (record.ctc_media > 0 || record.ph_media > 0 || record.v_media > 0) {
       records.push(record);
+    } else {
+      skippedCount++;
     }
   }
+
+  console.log(`[parseXlsx] Loaded ${records.length} records, skipped ${skippedCount} (no CTC/pH/V data)`);
+  
+  // Debug: log WENDER records
+  const wenderRecords = records.filter(r => r.produtor.includes('WENDER'));
+  console.log(`[parseXlsx] WENDER records: ${wenderRecords.length}`);
+  wenderRecords.forEach(r => {
+    console.log(`  ${r.ano} | ${r.operacao} | ${r.fazenda} | ${r.campo} | CTC=${r.ctc_media}`);
+  });
 
   return records;
 }
