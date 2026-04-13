@@ -260,7 +260,7 @@ const WIDE_COLUMN_MAP: Record<string, keyof SoilRecord> = {
 };
 
 async function loadXlsxData(): Promise<SoilRecord[]> {
-  const response = await fetch('/data/relatorio_fertilidade.xlsx');
+  const response = await fetch(`/data/relatorio_fertilidade.xlsx?v=${Date.now()}`);
   const arrayBuffer = await response.arrayBuffer();
   const workbook = XLSX.read(arrayBuffer, { type: 'array' });
 
