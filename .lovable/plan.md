@@ -1,60 +1,79 @@
 
 
-## Problema Identificado
+# Plano: Atualizar Dados de Fertilidade + Criar Sistema de Alertas Agronômicos
 
-O arquivo `relatorio_fertilidade.xlsx` atual tem formato **wide** (colunas horizontais como `CTC_7_0_T_media`, `pH_CaCl_media`, etc.), mas o parser em `parseXlsx.ts` espera formato **long** (uma linha por indicador com colunas `Indicador` e `Valor`).
+## Resumo
 
-A planilha tem 3 abas:
-1. **Resumo** - sumário de clientes
-2. **Mapeamento** - schema de colunas  
-3. **Base Consolidada** (Page 3) - dados reais no formato wide com header: `Cliente | Ano | Profundidade | Fazenda | Campo | Schema_ID | Qtd_Valores | CTC_7_0_T_media | CTC_7_0_T_min | CTC_7_0_T_max | pH_CaCl_media | ...`
+Dois objetivos principais:
+1. **Substituir** o arquivo `public/data/relatorio_fertilidade.xlsx` pelo novo arquivo enviado, com todos os clientes atualizados nas profundidades 0-20cm e 20-40cm
+2. **Criar um painel de Alertas Agronômicos** que detecta variações significativas entre safras e apresenta sugestões técnicas baseadas em conhecimento agronômico
 
-O parser encontra "Cliente" na coluna 0, mas trata coluna 5 como "Indicador" (na verdade é `Schema_ID`) e coluna 7 como "Valor" (na verdade é `CTC_7_0_T_media`). Resultado: nenhum registro é carregado.
+---
 
-## Plano de Correção
+## Etapa 1 — Atualizar Base de Dados
 
-### 1. Reescrever `loadXlsxData()` em `src/lib/parseXlsx.ts`
+- Copiar o arquivo `Fertilidade_média_atualizada_excel.xlsx` para `/tmp/`
+- Executar script Python para:
+  - Ler todas as abas do novo arquivo
+  - Identificar o formato (wide ou long) e mapear corretamente cada coluna
+  - Validar a ordem das colunas para evitar inversões (K/T vs K mg, etc.) conforme lições aprendidas
+  - Gerar a "Base consolidada" com todos os clientes, profundidades 0-20 e 20-40
+  - Substituir `public/data/relatorio_fertilidade.xlsx`
 
-Adaptar para o formato wide da planilha:
+---
 
-- **Detectar formato**: Verificar se o header contém colunas como `CTC_7_0_T_media` (wide) ou `Indicador` (long)
-- **Para formato wide**: Ler o header e mapear cada coluna pelo nome normalizado para o campo correspondente do `SoilRecord`:
+## Etapa 2 — Sistema de Alertas de Variação entre Safras
 
-```text
-Coluna XLSX              → Campo SoilRecord
-CTC_7_0_T_media          → ctc_media
-CTC_7_0_T_min            → ctc_min
-pH_CaCl_media            → ph_media
-V_pct_media              → v_media
-m_pct_media              → m_media
-H_Al_media               → h_al_media
-Ca_T_media               → ca_t_media
-Mg_T_media               → mg_t_media
-K_T_media                → k_t_media
-K_mg_dm3_media           → k_mg_media
-P_res_media              → p_media
-Ca_Mg_rel_media          → ca_mg_media
-Calcio_media             → calcio_media
-Magnesio_media           → magnesio_media
-Enxofre_media            → enxofre_media
-Ca_Mg_soma_media         → (ignorar, não temos campo)
-```
+Criar um novo componente `SoilAlertsPanel.tsx` que será adicionado como uma nova aba **"Alertas"** no Dashboard de Fertilidade.
 
-- Cada linha da planilha vira diretamente um `SoilRecord` (sem necessidade de pivotar/agrupar)
-- Coluna `Profundidade` (col 2) será usada como `operacao`
-- Manter o filtro de registros sem dados (`ctc_media > 0 || ph_media > 0 || v_media > 0`)
+### Lógica de Detecção de Alertas
 
-### 2. Criar mapeamento de colunas wide
+Para cada talhão, comparar atributos entre safras consecutivas e gerar alertas quando:
+- **Variação > 30%** em CTC, V%, Ca/T, Mg/T, K/T, K mg, P resina, Cálcio, Magnésio
+- **Variação > 1 unidade** em pH
+- **Variação > 50%** em m% (alumínio), H+Al, Enxofre
 
-Nova função `mapWideColumnToField()` que converte nomes de colunas do header para campos do SoilRecord usando regex/normalização simples.
+Classificação por severidade:
+- **Atenção** (amarelo): variação entre 30-50%
+- **Crítico** (vermelho): variação > 50%
 
-### 3. Manter compatibilidade
+### Sugestões Agronômicas Automáticas
 
-Manter o parser long como fallback caso algum arquivo futuro use esse formato. A detecção será automática pela presença de "Indicador" no header.
+Para cada tipo de alerta, o sistema fornecerá explicações técnicas como PhD em fertilidade:
 
-### Detalhes Técnicos
+| Atributo | Possíveis Causas Sugeridas |
+|----------|---------------------------|
+| pH subiu muito | Calagem recente com dose elevada, ou efeito residual acumulado |
+| V% caiu | Lixiviação de bases, extração pela cultura sem reposição adequada |
+| Ca/T ou Mg/T caiu | Desbalanço na relação Ca:Mg por calagem com calcário calcítico/dolomítico inadequado |
+| K/T ou K mg subiu muito | Adubação potássica elevada, acúmulo de K em superfície |
+| K caiu | Alta exportação pela cultura (soja/milho) sem reposição, lixiviação em solos arenosos |
+| P subiu | Efeito residual de fosfatagem, ou adubação fosfatada concentrada |
+| m% subiu | Acidificação do solo, necessidade de calagem |
+| Enxofre caiu (20-40) | Lixiviação do gesso, necessidade de reaplicação |
+| CTC caiu | Possível degradação de matéria orgânica, ou erro analítico |
 
-- O arquivo tem ~2921 registros no formato wide, cada um já com todos os valores de atributos
-- A aba correta é "Base Consolidada" (Page 3 no document parser)
-- O parser deve procurar a aba onde a primeira coluna do header é "Cliente" e existem colunas como `CTC_7_0_T_media`
+### Interface
+
+- Tabela com colunas: Cliente, Fazenda, Talhão, Profundidade, Atributo, Safra Anterior, Safra Atual, Variação (%), Severidade, Sugestão
+- Filtros por severidade (Atenção/Crítico)
+- Ícones visuais (triangulo amarelo/vermelho)
+- Ordenação por maior variação
+
+---
+
+## Etapa 3 — Integrar ao Dashboard
+
+- Adicionar aba **"Alertas"** no `Dashboard.tsx` ao lado de "Estatística"
+- O painel usa os mesmos filtros de produtor, profundidade, fazenda e talhão já existentes
+
+---
+
+## Arquivos Modificados
+
+| Arquivo | Ação |
+|---------|------|
+| `public/data/relatorio_fertilidade.xlsx` | Substituído pelo novo arquivo |
+| `src/components/SoilAlertsPanel.tsx` | **Novo** — painel de alertas com sugestões agronômicas |
+| `src/components/Dashboard.tsx` | Adicionar aba "Alertas" |
 
