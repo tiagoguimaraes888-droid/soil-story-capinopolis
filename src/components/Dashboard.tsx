@@ -5,7 +5,8 @@ import { AttributeChart } from '@/components/AttributeChart';
 import { StatCards } from '@/components/StatCards';
 import { StatisticsPanel } from '@/components/StatisticsPanel';
 import { MultiSelectFilter } from '@/components/MultiSelectFilter';
-import { Loader2, Leaf, BarChart3, TrendingUp } from 'lucide-react';
+import { Loader2, Leaf, BarChart3, TrendingUp, AlertTriangle } from 'lucide-react';
+import { SoilAlertsPanel } from '@/components/SoilAlertsPanel';
 
 export function Dashboard() {
   const [data, setData] = useState<SoilRecord[]>([]);
@@ -287,6 +288,7 @@ export function Dashboard() {
               <TabsTrigger value="gesso">Gesso</TabsTrigger>
               <TabsTrigger value="adubacao">Adubação</TabsTrigger>
               <TabsTrigger value="estatistica">Estatística</TabsTrigger>
+              <TabsTrigger value="alertas">Alertas</TabsTrigger>
             </TabsList>
 
             <TabsContent value="overview" className="space-y-4">
@@ -327,6 +329,14 @@ export function Dashboard() {
             <TabsContent value="estatistica" className="space-y-4">
               <p className="text-xs text-muted-foreground">Análise estatística descritiva: média, mediana, moda, desvio padrão, CV e box plots</p>
               <StatisticsPanel data={filteredData} />
+            </TabsContent>
+
+            <TabsContent value="alertas" className="space-y-4">
+              <p className="text-xs text-muted-foreground flex items-center gap-1">
+                <AlertTriangle className="h-3.5 w-3.5" />
+                Alertas de variações significativas entre safras com análise agronômica especializada
+              </p>
+              <SoilAlertsPanel data={filteredData} />
             </TabsContent>
           </Tabs>
         </div>
