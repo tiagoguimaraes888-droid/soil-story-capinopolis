@@ -226,7 +226,8 @@ export function Dashboard() {
 
       return {
         ano,
-        p_media: avg(r020, 'p_media'), p_min: minFn(r020, 'p_min'), p_max: maxFn(r020, 'p_max'),
+        p_020_media: avg(r020, 'p_media'), p_020_min: minFn(r020, 'p_min'), p_020_max: maxFn(r020, 'p_max'),
+        p_2040_media: avg(r2040, 'p_media'), p_2040_min: minFn(r2040, 'p_min'), p_2040_max: maxFn(r2040, 'p_max'),
         k_mg_020_media: avg(r020, 'k_mg_media'), k_mg_020_min: minFn(r020, 'k_mg_min'), k_mg_020_max: maxFn(r020, 'k_mg_max'),
         k_t_020_media: avg(r020, 'k_t_media'), k_t_020_min: minFn(r020, 'k_t_min'), k_t_020_max: maxFn(r020, 'k_t_max'),
         k_mg_2040_media: avg(r2040, 'k_mg_media'), k_mg_2040_min: minFn(r2040, 'k_mg_min'), k_mg_2040_max: maxFn(r2040, 'k_mg_max'),
@@ -317,11 +318,13 @@ export function Dashboard() {
             </TabsContent>
 
             <TabsContent value="adubacao" className="space-y-4">
+              <p className="text-xs text-muted-foreground">P resina e K separados por profundidade (0-20cm e 20-40cm)</p>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <AttributeChart attribute={{ key: 'p', label: 'P resina (P₂O₅)', unit: 'mg/dm³', mediaKey: 'p_media', minKey: 'p_min', maxKey: 'p_max' }} data={adubacaoAggregates} years={years} />
+                <AttributeChart attribute={{ key: 'p_020', label: 'P resina (0-20cm)', unit: 'mg/dm³', mediaKey: 'p_020_media', minKey: 'p_020_min', maxKey: 'p_020_max' }} data={adubacaoAggregates} years={years} />
+                <AttributeChart attribute={{ key: 'p_2040', label: 'P resina (20-40cm)', unit: 'mg/dm³', mediaKey: 'p_2040_media', minKey: 'p_2040_min', maxKey: 'p_2040_max' }} data={adubacaoAggregates} years={years} />
                 <AttributeChart attribute={{ key: 'k_mg_020', label: 'K mg/dm³ (0-20cm)', unit: 'mg/dm³', mediaKey: 'k_mg_020_media', minKey: 'k_mg_020_min', maxKey: 'k_mg_020_max' }} data={adubacaoAggregates} years={years} />
-                <AttributeChart attribute={{ key: 'k_t_020', label: 'K/T (0-20cm)', unit: '%', mediaKey: 'k_t_020_media', minKey: 'k_t_020_min', maxKey: 'k_t_020_max' }} data={adubacaoAggregates} years={years} />
                 <AttributeChart attribute={{ key: 'k_mg_2040', label: 'K mg/dm³ (20-40cm)', unit: 'mg/dm³', mediaKey: 'k_mg_2040_media', minKey: 'k_mg_2040_min', maxKey: 'k_mg_2040_max' }} data={adubacaoAggregates} years={years} />
+                <AttributeChart attribute={{ key: 'k_t_020', label: 'K/T (0-20cm)', unit: '%', mediaKey: 'k_t_020_media', minKey: 'k_t_020_min', maxKey: 'k_t_020_max' }} data={adubacaoAggregates} years={years} />
                 <AttributeChart attribute={{ key: 'k_t_2040', label: 'K/T (20-40cm)', unit: '%', mediaKey: 'k_t_2040_media', minKey: 'k_t_2040_min', maxKey: 'k_t_2040_max' }} data={adubacaoAggregates} years={years} />
               </div>
             </TabsContent>
