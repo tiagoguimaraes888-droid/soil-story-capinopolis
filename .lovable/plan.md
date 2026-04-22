@@ -1,44 +1,61 @@
 
 
-# Plano: Atualizar Dados de Fertilidade 2026/27 — Mauro Villela
+# Plano: Atualizar Fertilidade — Vaner Vitor, Wender Barbosa e Wesley Barbosa
 
 ## Fonte de verdade
-PDF enviado: `Relatório_de_Fertilidade_Média_-_MAURO_Med._Min._Max.pdf`
-- **Produtor:** MAURO VILLELA TESA
-- **Ano:** Verão 2026/27
-- **Fazenda:** MONTE AZUL
-- **Profundidades:** 0-20 cm e 20-40 cm
-- **Talhões (≈17):** BANANAL, BARRETA, BARRACÃO, BRACHIÁRIA, ESPIGÃO, GRAMA, LAGOA, MONTE AZUL, PORTA DA SEDE, PIRÃO TANQUE, REPRESA, RODOVIA, SILVINHO, TAMBORIL, TORIM, USINA, VAZ GAMELEIRA
-- Linha "Totais" no fim de cada bloco — **deve ser ignorada**
+Planilha enviada: `VANER_VITOR_-_WENDER_-_WESLEY.xlsx`
+- Contém os resultados de fertilidade dos três produtores.
+- Será a única referência usada para inserir/atualizar dados desses clientes.
+
+## Objetivo
+Substituir os dados de fertilidade desses 3 clientes em `public/data/relatorio_fertilidade.xlsx`, garantindo:
+- Nenhum talhão "Totais"/"TOTAL" persistido.
+- Valores idênticos aos da planilha de origem (sem divergências).
+- Profundidades 0-20 e 20-40 separadas corretamente.
+- Atualização refletida automaticamente em Visão Geral, Calcário, Gesso, Adubação, Estatística e Alertas (esses módulos leem do mesmo arquivo).
 
 ## Etapas
 
-### 1. Extrair os dados do PDF
-- Reabrir o PDF com OCR/leitura célula a célula (já tenho a imagem em alta resolução em `parsed-documents://`) e transcrever cada talhão para os blocos 0-20 e 20-40
-- Capturar todas as 14 colunas (CTC, pH, V%, m%, H+Al, Ca/T, Mg/T, K/T, K mg/dm³, P resina, Ca/Mg, Cálcio, Magnésio, Enxofre quando aplicável) com Média/Mínimo/Máximo
-- Garantir valores **distintos** entre 0-20 e 20-40 (especialmente P resina e K) conforme o laudo
-- **Descartar a linha "Totais"** dos dois blocos
+### 1. Extrair e auditar a planilha enviada
+- Abrir `VANER_VITOR_-_WENDER_-_WESLEY.xlsx` com `openpyxl`/`pandas`.
+- Listar abas, identificar para cada cliente: fazenda, ano/safra, talhões e profundidades.
+- Extrair os 14 atributos por linha (CTC, pH, V%, m%, H+Al, Ca/T, Mg/T, K/T, K mg/dm³, P resina, Ca/Mg, Cálcio, Magnésio, Enxofre) com Média/Mínimo/Máximo quando existirem.
+- Detectar e descartar linhas de subtotal/total ("TOTAL", "TOTAIS", "MÉDIA GERAL", etc.).
+- Tratar atributos ausentes por profundidade (ex.: H+Al só em 0-20; Enxofre normalmente só em 20-40) preenchendo com 0 conforme a convenção atual do parser.
 
-### 2. Atualizar `public/data/relatorio_fertilidade.xlsx`
-- Carregar a base atual com `openpyxl`
-- Remover registros antigos onde `Cliente = MAURO VILLELA` (qualquer variação) **e** `Ano = 2026/27` (Verão)
-- Inserir os novos registros do PDF na aba **Base consolidada**, no formato wide já usado pelo parser (colunas `CTC_7_0_T_media`, `pH_CaCl_media`, `P_res_media`, `K_mg_dm3_media`, etc.)
-- Normalizar nome do cliente para "MAURO VILLELA" (consistente com demais clientes)
-- Não criar nem manter talhão com nome "Totais" / "TOTAL" / "TOTAIS"
+### 2. Conferência de qualidade (antes do lançamento)
+- Imprimir um resumo por cliente: nº de talhões, nº de profundidades, faixas mín/máx de cada atributo.
+- Detectar anomalias prováveis (pH fora de 3-8, V% fora de 0-100, valores negativos, duplicidades de talhão).
+- Comparar P resina e K mg/dm³ entre 0-20 e 20-40 para confirmar que são distintos quando o relatório indica.
+- Reportar qualquer divergência/dúvida antes de gravar; se houver linha ambígua, marcar e pedir confirmação.
 
-### 3. Validação automática
-- Confirmar que existem 2 registros (0-20 e 20-40) por talhão da fazenda MONTE AZUL
-- Conferir que P resina, K mg/dm³ e K/T têm valores **diferentes** entre 0-20 e 20-40 nos talhões em que o PDF mostra diferença
-- Conferir 3 talhões de amostra contra o PDF (ex.: BANANAL, MONTE AZUL, USINA) cell-by-cell
-- Validar que nenhum talhão chamado "Totais" persiste para o cliente
-- Garantir que outros clientes/safras não foram afetados
+### 3. Atualizar `public/data/relatorio_fertilidade.xlsx`
+- Carregar a aba **Base consolidada** (formato wide).
+- Remover registros existentes onde `Cliente` ∈ {VANER VITOR, WENDER BARBOSA, WESLEY BARBOSA} (todas as variações de nome) para os anos presentes na planilha de origem.
+- Inserir os novos registros no formato wide com as colunas usadas pelo parser (`CTC_7_0_T_*`, `pH_CaCl_*`, `V_pct_*`, `m_pct_*`, `H_Al_*`, `Ca_T_*`, `Mg_T_*`, `K_T_*`, `K_mg_dm3_*`, `P_res_*`, `Ca_Mg_rel_*`, `Calcio_*`, `Magnesio_*`, `Enxofre_*`).
+- Normalizar nomes de cliente, fazenda e talhão (caixa alta, sem acentos duplicados) seguindo o padrão dos demais clientes.
+- Garantir que nenhum talhão chamado "Totais"/"TOTAL" seja gravado.
+- Não tocar em registros de outros clientes/safras.
 
-### 4. Sem alteração de código
-O parser (`src/lib/parseXlsx.ts`) e o Dashboard já tratam o formato wide e separam profundidades — basta atualizar os dados.
+### 4. Validação pós-lançamento (relatório vs. base)
+- Reabrir o `relatorio_fertilidade.xlsx` salvo e extrair apenas os 3 clientes.
+- Comparar célula a célula com a extração feita na etapa 1 (mesmo cliente, fazenda, talhão, profundidade, atributo).
+- Falhar/refazer se qualquer divergência > 0,01 for encontrada.
+- Verificar que não há talhão "Totais" e que todos os talhões esperados aparecem para cada profundidade.
+
+### 5. Validação visual nos módulos
+- Sem alterações de código (parser e dashboards já consomem o mesmo arquivo).
+- Conferir no dashboard, para cada cliente:
+  - Visão Geral: cards e talhões listados sem "Totais".
+  - Calcário/Gesso/Adubação: recomendações coerentes com novos V%, Ca/Mg, K, P.
+  - Estatística: médias/mínimos/máximos refletindo os novos talhões.
+  - Alertas: urgências geradas a partir dos novos índices.
 
 ## Arquivos modificados
 
 | Arquivo | Ação |
 |---------|------|
-| `public/data/relatorio_fertilidade.xlsx` | Substituir registros do Mauro Villela 2026/27 com base no PDF, sem linha "Totais" |
+| `public/data/relatorio_fertilidade.xlsx` | Substituir registros de Vaner Vitor, Wender Barbosa e Wesley Barbosa pelos dados da planilha enviada, sem linhas "Totais" |
+
+Nenhum arquivo de código será alterado — todos os módulos (Visão Geral, Calcário, Gesso, Adubação, Estatística, Alertas) consomem `relatorio_fertilidade.xlsx` via `parseXlsx.ts` e atualizam automaticamente.
 
