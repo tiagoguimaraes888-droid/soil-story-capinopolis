@@ -1,60 +1,68 @@
 
 
-# Plano: Atualizar Fertilidade — Joilson Alves
+# Plano: Separar Fertilidade por Região + Adicionar Harald Germendorff (Paracatu)
+
+## Contexto
+Hoje o módulo Fertilidade não tem conceito de região (todos os clientes aparecem juntos sob o rótulo fixo "Capinópolis" no rodapé). Vamos:
+1. Criar regionalização para Fertilidade (Triângulo Mineiro × Paracatu).
+2. Marcar todos os clientes atuais como **Triângulo Mineiro**.
+3. Adicionar **Harald Germendorff** como cliente de **Paracatu** com os dados do PDF.
 
 ## Fonte de verdade
-Planilha enviada: `JOILSON_ALVES.xlsx`
-- Será a única referência usada para inserir/atualizar dados desse cliente.
-
-## Objetivo
-Substituir os dados de fertilidade do Joilson Alves em `public/data/relatorio_fertilidade.xlsx`, garantindo:
-- Nenhum talhão "Totais"/"TOTAL"/"MÉDIA GERAL" persistido.
-- Valores idênticos aos da planilha de origem (sem divergências).
-- Profundidades 0-20 e 20-40 separadas corretamente, com P resina e K distintos quando o laudo indicar.
-- Atualização refletida automaticamente em Visão Geral, Calcário, Gesso, Adubação, Estatística e Alertas (esses módulos leem do mesmo arquivo).
+PDF: `Relatório_de_Fertilidade_Média_-_Harald_Germendorff.pdf`
+- **Produtor:** HARALD GERMENDORFF
+- **Ano:** Verão 2026/27
+- **Profundidades:** 0-20 cm e 20-40 cm
+- **Fazendas detectadas:** CAMPINAS, SANTA BÁRBARA, CURRAL E AREIAS, e demais (incluindo PIVOTS 03–06)
+- **Talhões:** ALTO PLACA BAIXO, HELIO JONATA, BAIXADA, BORDA PV 1-5-6, BORDA PV 2-3, ÁREA OSMAR, PIVOT 03, PIVOT 04, PIVOT 05, PIVOT 06, etc.
+- **Atributos por profundidade (igual aos clientes de TM):**
+  - 0-20: CTC, pH, V%, m%, H+Al, Ca/T, Mg/T, K/T, K mg/dm³, P resina, Ca/Mg, Cálcio, Magnésio
+  - 20-40: CTC, pH, V%, m%, Ca/T, Mg/T, K/T, K mg/dm³, P resina, Enxofre, Cálcio, Magnésio
 
 ## Etapas
 
-### 1. Extrair e auditar a planilha enviada
-- Abrir `JOILSON_ALVES.xlsx` com `openpyxl`/`pandas`.
-- Listar abas, identificar fazenda(s), ano/safra, talhões e profundidades.
-- Extrair os 14 atributos por linha (CTC, pH, V%, m%, H+Al, Ca/T, Mg/T, K/T, K mg/dm³, P resina, Ca/Mg, Cálcio, Magnésio, Enxofre) com Média/Mínimo/Máximo quando existirem.
-- Detectar e descartar linhas de subtotal/total ("TOTAL", "TOTAIS", "MÉDIA GERAL").
-- Tratar atributos ausentes por profundidade (H+Al/Ca/Mg só em 0-20; Enxofre normalmente só em 20-40) preenchendo com 0 conforme convenção do parser.
+### 1. Regionalização no parser e dashboard
+- Adicionar campo `regiao: 'Triângulo Mineiro' | 'Paracatu'` em `SoilRecord` (`src/lib/parseXlsx.ts`).
+- Criar mapa fixo `CLIENT_REGIAO` por nome canônico do produtor:
+  - **Paracatu:** HARALD GERMENDORFF
+  - **Triângulo Mineiro:** todos os demais (Mauro Villela, Joilson Alves, Vaner Vitor, Wender Barbosa, Wesley Barbosa, e qualquer outro presente hoje).
+- Default: se o produtor não estiver no mapa, atribuir Triângulo Mineiro (mantém comportamento atual).
+- Em `src/components/Dashboard.tsx`:
+  - Adicionar filtro **Região** (MultiSelectFilter) na barra de filtros, antes de Produtores.
+  - Filtrar a lista de Produtores pela(s) região(ões) selecionada(s).
+  - Trocar o rodapé fixo "Região de Capinópolis" por algo dinâmico: "Regiões: Triângulo Mineiro, Paracatu • N produtores • N registros" (ou refletir as regiões selecionadas).
 
-### 2. Conferência de qualidade (antes do lançamento)
-- Imprimir resumo: nº de talhões, nº de profundidades, faixas mín/máx de cada atributo.
-- Detectar anomalias prováveis (pH fora de 3-8, V% fora de 0-100, valores negativos, duplicidades de talhão).
-- Comparar P resina e K mg/dm³ entre 0-20 e 20-40 para confirmar que são distintos quando o relatório indica.
-- Reportar qualquer divergência/dúvida antes de gravar.
+### 2. Extrair e auditar o PDF do Harald
+- Reparsear o PDF completo (1687 linhas) para capturar todas as seções 0-20 e 20-40 de todas as fazendas.
+- Excluir linhas "**Totais**", "Médio/Mínimo/Máximo" (cabeçalhos repetidos) e linhas de fazendas sem amostras (ex: CURRAL E AREIAS toda 0,00).
+- Normalizar nomes (remover prefixos "0-", caixa alta) — `BORDA PV 1-5-6` → `BORDA PV 1 5 6` é evitado mantendo o nome após `normalizeName`; verificar caso a caso.
+- Conferência de qualidade pré-lançamento:
+  - pH 3-8, V% 0-100, sem negativos.
+  - P resina e K mg/dm³ distintos entre 0-20 e 20-40 quando o PDF indicar.
+  - Listar talhões esperados por fazenda × profundidade (mesma contagem nas duas).
 
 ### 3. Atualizar `public/data/relatorio_fertilidade.xlsx`
 - Carregar a aba **Base consolidada** (formato wide).
-- Remover registros existentes onde `Cliente` ∈ {JOILSON ALVES} (todas as variações de nome) para os anos presentes na planilha de origem.
-- Inserir os novos registros no formato wide com as colunas usadas pelo parser (`CTC_7_0_T_*`, `pH_CaCl_*`, `V_pct_*`, `m_pct_*`, `H_Al_*`, `Ca_T_*`, `Mg_T_*`, `K_T_*`, `K_mg_dm3_*`, `P_res_*`, `Ca_Mg_rel_*`, `Calcio_*`, `Magnesio_*`, `Enxofre_*`).
-- Normalizar nomes de cliente, fazenda e talhão (caixa alta) seguindo o padrão dos demais clientes.
-- Garantir que nenhum talhão chamado "Totais"/"TOTAL" seja gravado.
-- Não tocar em registros de outros clientes/safras.
+- Não tocar em nenhum registro existente (todos permanecerão como Triângulo Mineiro via mapa do parser).
+- Inserir os novos registros do HARALD GERMENDORFF / Verão 2026/27, formato wide com as colunas usadas pelo parser.
+- Preencher 0 para atributos ausentes na profundidade (Enxofre em 0-20; H+Al/Ca/Mg em 20-40), seguindo a convenção atual.
+- Garantir que **nenhum** talhão "Totais" / fazenda vazia entre na base.
 
-### 4. Validação pós-lançamento (relatório vs. base)
-- Reabrir o `relatorio_fertilidade.xlsx` salvo e extrair apenas Joilson Alves.
-- Comparar célula a célula com a extração feita na etapa 1 (mesmo cliente, fazenda, talhão, profundidade, atributo).
-- Falhar/refazer se qualquer divergência > 0,01 for encontrada.
-- Verificar que não há talhão "Totais" e que todos os talhões esperados aparecem para cada profundidade.
+### 4. Validação pós-lançamento
+- Reabrir o `relatorio_fertilidade.xlsx` salvo, extrair só Harald 2026/27 e comparar célula a célula com a extração da etapa 2 (tolerância 0,01).
+- Confirmar contagem de talhões por profundidade, ausência de "Totais".
+- Verificar que outros clientes não foram afetados (count antes vs. depois).
 
-### 5. Validação visual nos módulos
-- Sem alterações de código (parser e dashboards já consomem o mesmo arquivo).
-- Conferir no dashboard, para Joilson Alves:
-  - Visão Geral: cards e talhões listados sem "Totais".
-  - Calcário/Gesso/Adubação: recomendações coerentes com novos V%, Ca/Mg, K, P.
-  - Estatística: médias/mínimos/máximos refletindo os novos talhões.
-  - Alertas: urgências geradas a partir dos novos índices.
+### 5. Validação visual no dashboard
+- Filtrar Região = Paracatu → aparece só Harald; Calcário/Gesso/Adubação/Estatística/Alertas refletem dados do PDF.
+- Filtrar Região = Triângulo Mineiro → aparecem todos os demais clientes como antes.
+- Confirmar P resina e K diferentes entre 0-20 e 20-40 na aba Adubação.
 
 ## Arquivos modificados
 
 | Arquivo | Ação |
 |---------|------|
-| `public/data/relatorio_fertilidade.xlsx` | Substituir registros de Joilson Alves pelos dados da planilha enviada, sem linhas "Totais" |
-
-Nenhum arquivo de código será alterado — todos os módulos (Visão Geral, Calcário, Gesso, Adubação, Estatística, Alertas) consomem `relatorio_fertilidade.xlsx` via `parseXlsx.ts` e atualizam automaticamente.
+| `src/lib/parseXlsx.ts` | Adicionar campo `regiao` em `SoilRecord` + mapa fixo cliente→região no parser |
+| `src/components/Dashboard.tsx` | Novo filtro **Região** + ajustar rodapé de "Capinópolis" para regiões dinâmicas |
+| `public/data/relatorio_fertilidade.xlsx` | Inserir registros de HARALD GERMENDORFF / Verão 2026/27 sem "Totais" |
 
