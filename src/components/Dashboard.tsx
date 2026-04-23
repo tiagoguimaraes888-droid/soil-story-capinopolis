@@ -11,6 +11,7 @@ import { SoilAlertsPanel } from '@/components/SoilAlertsPanel';
 export function Dashboard() {
   const [data, setData] = useState<SoilRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedRegioes, setSelectedRegioes] = useState<string[]>([]);
   const [selectedProdutores, setSelectedProdutores] = useState<string[]>([]);
   const [selectedDepths, setSelectedDepths] = useState<string[]>([]);
   const [selectedFazendas, setSelectedFazendas] = useState<string[]>([]);
@@ -28,7 +29,28 @@ export function Dashboard() {
     });
   }, []);
 
-  const producers = useMemo(() => getProducers(data), [data]);
+  // All available regions
+  const regioes = useMemo(() => getUniqueValues(data, 'regiao'), [data]);
+
+  // Auto-select all regions on first load
+  useEffect(() => {
+    if (regioes.length > 0 && selectedRegioes.length === 0) {
+      setSelectedRegioes(regioes);
+    }
+  }, [regioes]);
+
+  // Producers filtered by selected regions
+  const producers = useMemo(() => {
+    const filtered = selectedRegioes.length === 0
+      ? data
+      : data.filter(r => selectedRegioes.includes(r.regiao));
+    return getProducers(filtered);
+  }, [data, selectedRegioes]);
+
+  // When region selection changes, ensure selected producers still belong to selected regions
+  useEffect(() => {
+    setSelectedProdutores(prev => prev.filter(p => producers.includes(p)));
+  }, [producers]);
 
   const depthLayers = useMemo(() => {
     if (selectedProdutores.length === 0) return [];
@@ -253,6 +275,7 @@ export function Dashboard() {
     <div className="bg-background">
       <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8 py-4 border-b border-border">
         <div className="flex flex-wrap items-center gap-2">
+          <MultiSelectFilter label="Região" allLabel="Todas as Regiões" options={regioes} selected={selectedRegioes} onSelectionChange={setSelectedRegioes} width="w-[220px]" />
           <MultiSelectFilter label="Produtores" allLabel="Todos os Produtores" options={producers} selected={selectedProdutores} onSelectionChange={setSelectedProdutores} width="w-[240px]" />
           <MultiSelectFilter label="Profundidade" allLabel="Todas as Profundidades" options={depthLayers} selected={selectedDepths} onSelectionChange={setSelectedDepths} width="w-[240px]" />
           <MultiSelectFilter label="Fazendas" allLabel="Todas as Fazendas" options={fazendas} selected={selectedFazendas} onSelectionChange={setSelectedFazendas} width="w-[240px]" />
@@ -345,7 +368,7 @@ export function Dashboard() {
         </div>
 
         <div className="text-center text-xs text-muted-foreground py-4 border-t border-border">
-          Dados de fertilidade média • Região de Capinópolis • {producers.length} produtores • {data.length} registros
+          Dados de fertilidade média • Regiões: {(selectedRegioes.length === 0 ? regioes : selectedRegioes).join(', ') || '—'} • {producers.length} produtores • {data.length} registros
         </div>
       </main>
     </div>

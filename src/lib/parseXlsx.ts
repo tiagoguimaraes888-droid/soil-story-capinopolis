@@ -1,8 +1,11 @@
 import * as XLSX from 'xlsx';
 import { areProbablySameName, chooseBestDisplayName, normalizeName, toCanonicalName } from './normalizeName';
 
+export type Regiao = 'Triângulo Mineiro' | 'Paracatu';
+
 export interface SoilRecord {
   produtor: string;
+  regiao: Regiao;
   ano: string;
   operacao: string;
   fazenda: string;
@@ -49,6 +52,23 @@ export interface SoilRecord {
   enxofre_media: number;
   enxofre_min: number;
   enxofre_max: number;
+}
+
+/**
+ * Mapeia produtor (nome canônico em caixa alta, sem acentos) -> região.
+ * Default (não listado) = Triângulo Mineiro.
+ */
+const CLIENT_REGIAO: Record<string, Regiao> = {
+  'HARALD GERMENDORFF': 'Paracatu',
+};
+
+function regiaoForProdutor(produtor: string): Regiao {
+  const key = (produtor || '')
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+  return CLIENT_REGIAO[key] ?? 'Triângulo Mineiro';
 }
 
 export const SOIL_ATTRIBUTES = [
@@ -223,7 +243,7 @@ function mapIndicatorToField(indicator: string): { field: keyof SoilRecord; } | 
 
 function emptySoilRecord(produtor: string, ano: string, operacao: string, fazenda: string, campo: string): SoilRecord {
   return {
-    produtor, ano, operacao, fazenda, campo,
+    produtor, regiao: regiaoForProdutor(produtor), ano, operacao, fazenda, campo,
     ctc_media: 0, ctc_min: 0, ctc_max: 0,
     ph_media: 0, ph_min: 0, ph_max: 0,
     v_media: 0, v_min: 0, v_max: 0,

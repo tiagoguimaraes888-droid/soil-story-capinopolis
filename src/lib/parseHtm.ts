@@ -86,6 +86,7 @@ export async function loadHtmData(): Promise<SoilRecord[]> {
     if (is020) {
       record = {
         produtor: currentProdutor,
+        regiao: 'Triângulo Mineiro',
         ano: currentAno,
         operacao: currentOperacao,
         fazenda: currentFazenda,
@@ -108,6 +109,7 @@ export async function loadHtmData(): Promise<SoilRecord[]> {
     } else {
       record = {
         produtor: currentProdutor,
+        regiao: 'Triângulo Mineiro',
         ano: currentAno,
         operacao: currentOperacao,
         fazenda: currentFazenda,
