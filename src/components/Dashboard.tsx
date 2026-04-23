@@ -11,6 +11,7 @@ import { SoilAlertsPanel } from '@/components/SoilAlertsPanel';
 export function Dashboard() {
   const [data, setData] = useState<SoilRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedRegioes, setSelectedRegioes] = useState<string[]>([]);
   const [selectedProdutores, setSelectedProdutores] = useState<string[]>([]);
   const [selectedDepths, setSelectedDepths] = useState<string[]>([]);
   const [selectedFazendas, setSelectedFazendas] = useState<string[]>([]);
@@ -28,7 +29,28 @@ export function Dashboard() {
     });
   }, []);
 
-  const producers = useMemo(() => getProducers(data), [data]);
+  // All available regions
+  const regioes = useMemo(() => getUniqueValues(data, 'regiao'), [data]);
+
+  // Auto-select all regions on first load
+  useEffect(() => {
+    if (regioes.length > 0 && selectedRegioes.length === 0) {
+      setSelectedRegioes(regioes);
+    }
+  }, [regioes]);
+
+  // Producers filtered by selected regions
+  const producers = useMemo(() => {
+    const filtered = selectedRegioes.length === 0
+      ? data
+      : data.filter(r => selectedRegioes.includes(r.regiao));
+    return getProducers(filtered);
+  }, [data, selectedRegioes]);
+
+  // When region selection changes, ensure selected producers still belong to selected regions
+  useEffect(() => {
+    setSelectedProdutores(prev => prev.filter(p => producers.includes(p)));
+  }, [producers]);
 
   const depthLayers = useMemo(() => {
     if (selectedProdutores.length === 0) return [];
