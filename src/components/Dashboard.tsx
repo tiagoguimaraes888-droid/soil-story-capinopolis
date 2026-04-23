@@ -275,6 +275,7 @@ export function Dashboard() {
     <div className="bg-background">
       <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8 py-4 border-b border-border">
         <div className="flex flex-wrap items-center gap-2">
+          <MultiSelectFilter label="Região" allLabel="Todas as Regiões" options={regioes} selected={selectedRegioes} onSelectionChange={setSelectedRegioes} width="w-[220px]" />
           <MultiSelectFilter label="Produtores" allLabel="Todos os Produtores" options={producers} selected={selectedProdutores} onSelectionChange={setSelectedProdutores} width="w-[240px]" />
           <MultiSelectFilter label="Profundidade" allLabel="Todas as Profundidades" options={depthLayers} selected={selectedDepths} onSelectionChange={setSelectedDepths} width="w-[240px]" />
           <MultiSelectFilter label="Fazendas" allLabel="Todas as Fazendas" options={fazendas} selected={selectedFazendas} onSelectionChange={setSelectedFazendas} width="w-[240px]" />
@@ -367,7 +368,7 @@ export function Dashboard() {
         </div>
 
         <div className="text-center text-xs text-muted-foreground py-4 border-t border-border">
-          Dados de fertilidade média • Região de Capinópolis • {producers.length} produtores • {data.length} registros
+          Dados de fertilidade média • Regiões: {(selectedRegioes.length === 0 ? regioes : selectedRegioes).join(', ') || '—'} • {producers.length} produtores • {data.length} registros
         </div>
       </main>
     </div>
