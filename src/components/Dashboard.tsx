@@ -22,10 +22,6 @@ export function Dashboard() {
     loadSoilData().then(records => {
       setData(records);
       setLoading(false);
-      if (records.length > 0) {
-        const prods = getProducers(records);
-        if (prods.length > 0) setSelectedProdutores([prods[0]]);
-      }
     });
   }, []);
 
@@ -49,14 +45,18 @@ export function Dashboard() {
 
   // When region selection changes, ensure selected producers still belong to selected regions
   useEffect(() => {
-    setSelectedProdutores(prev => prev.filter(p => producers.includes(p)));
+    setSelectedProdutores(prev => prev.length === 0 ? prev : prev.filter(p => producers.includes(p)));
   }, [producers]);
 
+  const activeProdutores = useMemo(() => (
+    selectedProdutores.length === 0 ? producers : selectedProdutores
+  ), [producers, selectedProdutores]);
+
   const depthLayers = useMemo(() => {
-    if (selectedProdutores.length === 0) return [];
-    const filtered = data.filter(r => selectedProdutores.includes(r.produtor));
+    if (activeProdutores.length === 0) return [];
+    const filtered = data.filter(r => activeProdutores.includes(r.produtor));
     return getUniqueValues(filtered, 'operacao');
-  }, [data, selectedProdutores]);
+  }, [data, activeProdutores]);
 
   // Auto-select depths when producers change
   useEffect(() => {
@@ -71,11 +71,11 @@ export function Dashboard() {
   // Available fazendas based on produtor + depth
   const fazendas = useMemo(() => {
     const filtered = data.filter(r =>
-      selectedProdutores.includes(r.produtor) &&
+      activeProdutores.includes(r.produtor) &&
       (selectedDepths.length === 0 || selectedDepths.includes(r.operacao))
     );
     return getUniqueValues(filtered, 'fazenda');
-  }, [data, selectedProdutores, selectedDepths]);
+  }, [data, activeProdutores, selectedDepths]);
 
   // Auto-select all fazendas
   useEffect(() => {
@@ -85,12 +85,12 @@ export function Dashboard() {
   // Available talhões based on produtor + depth + fazenda
   const talhoes = useMemo(() => {
     const filtered = data.filter(r =>
-      selectedProdutores.includes(r.produtor) &&
+      activeProdutores.includes(r.produtor) &&
       (selectedDepths.length === 0 || selectedDepths.includes(r.operacao)) &&
       (selectedFazendas.length === 0 || selectedFazendas.includes(r.fazenda))
     );
     return getUniqueValues(filtered, 'campo');
-  }, [data, selectedProdutores, selectedDepths, selectedFazendas]);
+  }, [data, activeProdutores, selectedDepths, selectedFazendas]);
 
   // Auto-select all talhões
   useEffect(() => {
@@ -99,9 +99,9 @@ export function Dashboard() {
 
   // All available safras
   const allSafras = useMemo(() => {
-    const filtered = data.filter(r => selectedProdutores.includes(r.produtor));
+    const filtered = data.filter(r => activeProdutores.includes(r.produtor));
     return sortYears(getUniqueValues(filtered, 'ano'));
-  }, [data, selectedProdutores]);
+  }, [data, activeProdutores]);
 
   // Auto-select all safras
   useEffect(() => {
@@ -111,13 +111,13 @@ export function Dashboard() {
   // Main filtered data
   const filteredData = useMemo(() => {
     return data.filter(r =>
-      selectedProdutores.includes(r.produtor) &&
+      activeProdutores.includes(r.produtor) &&
       (selectedDepths.length === 0 || selectedDepths.includes(r.operacao)) &&
       (selectedFazendas.length === 0 || selectedFazendas.includes(r.fazenda)) &&
       (selectedTalhoes.length === 0 || selectedTalhoes.includes(r.campo)) &&
       (selectedSafras.length === 0 || selectedSafras.includes(r.ano))
     );
-  }, [data, selectedProdutores, selectedDepths, selectedFazendas, selectedTalhoes, selectedSafras]);
+  }, [data, activeProdutores, selectedDepths, selectedFazendas, selectedTalhoes, selectedSafras]);
 
   const years = useMemo(() => sortYears(getUniqueValues(filteredData, 'ano')), [filteredData]);
 
@@ -162,8 +162,8 @@ export function Dashboard() {
   // Gesso aggregates (cross-depth)
   const gessoAggregates = useMemo(() => {
     const calcarioAttrs = ['ctc', 'ph', 'v', 'm', 'ca_mg', 'ca_t', 'mg_t', 'calcio', 'magnesio', 'h_al'];
-    let data020 = data.filter(r => selectedProdutores.includes(r.produtor) && r.operacao.includes('0-20'));
-    let data2040 = data.filter(r => selectedProdutores.includes(r.produtor) && r.operacao.includes('20-40'));
+    let data020 = data.filter(r => activeProdutores.includes(r.produtor) && r.operacao.includes('0-20'));
+    let data2040 = data.filter(r => activeProdutores.includes(r.produtor) && r.operacao.includes('20-40'));
     
     const filterBySelections = (arr: SoilRecord[]) => arr.filter(r =>
       (selectedFazendas.length === 0 || selectedFazendas.includes(r.fazenda)) &&
@@ -209,12 +209,12 @@ export function Dashboard() {
       result['enxofre_max'] = maxFn(r2040, 'enxofre_max');
       return result;
     });
-  }, [data, selectedProdutores, selectedFazendas, selectedTalhoes, selectedSafras]);
+  }, [data, activeProdutores, selectedFazendas, selectedTalhoes, selectedSafras]);
 
   // Adubação aggregates
   const adubacaoAggregates = useMemo(() => {
-    let data020 = data.filter(r => selectedProdutores.includes(r.produtor) && r.operacao.includes('0-20'));
-    let data2040 = data.filter(r => selectedProdutores.includes(r.produtor) && r.operacao.includes('20-40'));
+    let data020 = data.filter(r => activeProdutores.includes(r.produtor) && r.operacao.includes('0-20'));
+    let data2040 = data.filter(r => activeProdutores.includes(r.produtor) && r.operacao.includes('20-40'));
     
     const filterBySelections = (arr: SoilRecord[]) => arr.filter(r =>
       (selectedFazendas.length === 0 || selectedFazendas.includes(r.fazenda)) &&
@@ -256,7 +256,7 @@ export function Dashboard() {
         k_t_2040_media: avg(r2040, 'k_t_media'), k_t_2040_min: minFn(r2040, 'k_t_min'), k_t_2040_max: maxFn(r2040, 'k_t_max'),
       };
     });
-  }, [data, selectedProdutores, selectedFazendas, selectedTalhoes, selectedSafras]);
+  }, [data, activeProdutores, selectedFazendas, selectedTalhoes, selectedSafras]);
 
   const latestStats = yearlyAggregates.length > 0 ? yearlyAggregates[yearlyAggregates.length - 1] : null;
 
