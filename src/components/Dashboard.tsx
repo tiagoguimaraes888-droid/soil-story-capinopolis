@@ -5,8 +5,9 @@ import { AttributeChart } from '@/components/AttributeChart';
 import { StatCards } from '@/components/StatCards';
 import { StatisticsPanel } from '@/components/StatisticsPanel';
 import { MultiSelectFilter } from '@/components/MultiSelectFilter';
-import { Loader2, Leaf, BarChart3, TrendingUp, AlertTriangle } from 'lucide-react';
+import { Loader2, Leaf, BarChart3, TrendingUp, AlertTriangle, Upload } from 'lucide-react';
 import { SoilAlertsPanel } from '@/components/SoilAlertsPanel';
+import { ImportPanel } from '@/components/ImportPanel';
 
 export function Dashboard() {
   const [data, setData] = useState<SoilRecord[]>([]);
@@ -313,6 +314,7 @@ export function Dashboard() {
               <TabsTrigger value="adubacao">Adubação</TabsTrigger>
               <TabsTrigger value="estatistica">Estatística</TabsTrigger>
               <TabsTrigger value="alertas">Alertas</TabsTrigger>
+              <TabsTrigger value="importar"><Upload className="h-3.5 w-3.5 mr-1" />Importar</TabsTrigger>
             </TabsList>
 
             <TabsContent value="overview" className="space-y-4">
@@ -363,6 +365,14 @@ export function Dashboard() {
                 Alertas de variações significativas entre safras com análise agronômica especializada
               </p>
               <SoilAlertsPanel data={filteredData} />
+            </TabsContent>
+
+            <TabsContent value="importar" className="space-y-4">
+              <p className="text-xs text-muted-foreground flex items-center gap-1">
+                <Upload className="h-3.5 w-3.5" />
+                Importe análises de solo via XLSX, CSV ou HTML. Os dados são validados (profundidades 0-20/20-40, pH 3–9, V% 0–100) antes da importação.
+              </p>
+              <ImportPanel />
             </TabsContent>
           </Tabs>
         </div>
