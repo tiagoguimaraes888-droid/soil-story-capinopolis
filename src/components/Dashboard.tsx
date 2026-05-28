@@ -5,8 +5,9 @@ import { AttributeChart } from '@/components/AttributeChart';
 import { StatCards } from '@/components/StatCards';
 import { StatisticsPanel } from '@/components/StatisticsPanel';
 import { MultiSelectFilter } from '@/components/MultiSelectFilter';
-import { Loader2, Leaf, BarChart3, TrendingUp, AlertTriangle } from 'lucide-react';
+import { Loader2, Leaf, BarChart3, TrendingUp, AlertTriangle, Upload } from 'lucide-react';
 import { SoilAlertsPanel } from '@/components/SoilAlertsPanel';
+import { ImportPanel } from '@/components/ImportPanel';
 
 export function Dashboard() {
   const [data, setData] = useState<SoilRecord[]>([]);
@@ -313,6 +314,7 @@ export function Dashboard() {
               <TabsTrigger value="adubacao">Adubação</TabsTrigger>
               <TabsTrigger value="estatistica">Estatística</TabsTrigger>
               <TabsTrigger value="alertas">Alertas</TabsTrigger>
+              <TabsTrigger value="importar"><Upload className="h-3.5 w-3.5 mr-1" />Importar</TabsTrigger>
             </TabsList>
 
             <TabsContent value="overview" className="space-y-4">
