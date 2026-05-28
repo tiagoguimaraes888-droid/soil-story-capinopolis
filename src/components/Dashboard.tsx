@@ -366,6 +366,14 @@ export function Dashboard() {
               </p>
               <SoilAlertsPanel data={filteredData} />
             </TabsContent>
+
+            <TabsContent value="importar" className="space-y-4">
+              <p className="text-xs text-muted-foreground flex items-center gap-1">
+                <Upload className="h-3.5 w-3.5" />
+                Importe análises de solo via XLSX, CSV ou HTML. Os dados são validados (profundidades 0-20/20-40, pH 3–9, V% 0–100) antes da importação.
+              </p>
+              <ImportPanel />
+            </TabsContent>
           </Tabs>
         </div>
 
