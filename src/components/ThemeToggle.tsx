@@ -36,6 +36,7 @@ export function ThemeToggle() {
       size="icon"
       onClick={() => setIsDark(!isDark)}
       className="h-9 w-9"
+      aria-label={isDark ? 'Ativar modo claro' : 'Ativar modo escuro'}
       title={isDark ? 'Modo Claro' : 'Modo Escuro'}
     >
       {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}

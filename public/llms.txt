@@ -1,0 +1,13 @@
+# TESA Agricultura de Precisão
+
+> Plataforma de agricultura de precisão para análise de fertilidade do solo e controle de amostragem por produtor, fazenda, talhão, profundidade e safra.
+
+A TESA oferece dois módulos integrados: **Fertilidade do Solo** (análises técnicas, estatísticas e alertas por atributo nas profundidades 0-20 cm e 20-40 cm) e **Controle de Amostragem** (gestão operacional de coletas, pontos amostrados, áreas e geoprocessamento). Os dashboards permitem filtrar dados por região (Triângulo Mineiro, Paracatu, Capinópolis e outras), produtores, fazendas, talhões, culturas e profundidades.
+
+## Pages
+
+- [Painel TESA](/): Dashboards de fertilidade do solo e controle de amostragem.
+
+## Optional
+
+- [Sitemap](/sitemap.xml): Lista de URLs públicas indexáveis.
