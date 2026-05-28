@@ -141,6 +141,7 @@ export function SamplingDashboard() {
 
   return (
     <div className="space-y-6">
+      <h2 className="sr-only">Controle de Amostragem de Solo</h2>
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">
         <MultiSelectFilter label="Região" allLabel="Todas" options={regioes} selected={selectedRegioes} onSelectionChange={setSelectedRegioes} width="w-[200px]" />
