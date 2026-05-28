@@ -55,7 +55,7 @@ export function MultiSelectFilter({
             className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent cursor-pointer"
             onClick={toggleAll}
           >
-            <Checkbox checked={allSelected} className="pointer-events-none" />
+            <Checkbox checked={allSelected} className="pointer-events-none" aria-label={allLabel} />
             <span>{allLabel}</span>
           </div>
           <div className="border-t border-border my-1" />
@@ -65,7 +65,7 @@ export function MultiSelectFilter({
               className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent cursor-pointer"
               onClick={() => toggle(item)}
             >
-              <Checkbox checked={selected.includes(item)} className="pointer-events-none" />
+              <Checkbox checked={selected.includes(item)} className="pointer-events-none" aria-label={item} />
               <span className="truncate">{item}</span>
             </div>
           ))}
