@@ -198,11 +198,12 @@ function deduplicateRecords(records: SoilRecord[]): SoilRecord[] {
 
 export async function loadSoilData(): Promise<SoilRecord[]> {
   const merged = await loadXlsxData();
-
-  // A normalização já é feita durante o parse via normalizeName().
-  // NÃO aplicamos standardizeEntityNames() globalmente pois isso
-  // mistura fazendas/talhões de clientes diferentes.
-  return deduplicateRecords(merged);
+  let imported: SoilRecord[] = [];
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('tesa_imported_soil_records_v1') : null;
+    if (raw) imported = JSON.parse(raw) as SoilRecord[];
+  } catch { /* ignore */ }
+  return deduplicateRecords([...merged, ...imported]);
 }
 
 /**

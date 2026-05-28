@@ -3,6 +3,7 @@ import { Dashboard } from '@/components/Dashboard';
 import { SamplingDashboard } from '@/components/SamplingDashboard';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Leaf, ClipboardList } from 'lucide-react';
+import tesaLogo from '@/assets/tesa-logo.png';
 
 const Index = () => {
   const [activeModule, setActiveModule] = useState<'fertilidade' | 'amostragem'>('fertilidade');
@@ -11,12 +12,10 @@ const Index = () => {
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-50 border-b border-border bg-card/80 backdrop-blur-md">
         <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8">
-          <div className="flex h-14 items-center gap-4">
-            <div className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
-                <Leaf className="h-5 w-5 text-primary-foreground" />
-              </div>
-              <h1 className="text-lg font-bold leading-tight">
+          <div className="flex h-16 items-center gap-4">
+            <div className="flex items-center gap-3">
+              <img src={tesaLogo} alt="TESA Agricultura de Precisão" className="h-12 w-auto object-contain" />
+              <h1 className="text-lg font-bold leading-tight sr-only">
                 TESA <span className="block text-xs font-normal text-muted-foreground">Agricultura de Precisão</span>
               </h1>
             </div>
