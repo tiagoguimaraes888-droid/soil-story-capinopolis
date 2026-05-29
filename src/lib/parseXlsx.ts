@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import { areProbablySameName, chooseBestDisplayName, normalizeName, toCanonicalName } from './normalizeName';
+import { parseBlockFormat } from './importSoilData';
 
 export type Regiao = 'Triângulo Mineiro' | 'Paracatu';
 
