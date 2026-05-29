@@ -408,7 +408,13 @@ function MapasTab({ farms, fields, maps, onChange }: { farms: Farm[]; fields: Fi
               {files.length > 0 && <p className="text-xs text-muted-foreground mt-1">{files.length} arquivo(s) selecionado(s)</p>}
             </div>
           </div>
-          <Button size="sm" onClick={handleImport}>Importar mapas</Button>
+          <Button size="sm" onClick={handleImport} disabled={importing}>
+            {importing ? `Importando ${progress?.done ?? 0}/${progress?.total ?? files.length}…` : 'Importar mapas'}
+          </Button>
+          <p className="text-[11px] text-muted-foreground">
+            Imagens são automaticamente redimensionadas (máx. 1800px) e comprimidas para JPEG ~82% de qualidade,
+            e salvas no armazenamento local (IndexedDB) — sem limite prático de tamanho.
+          </p>
         </CardContent>
       </Card>
 
