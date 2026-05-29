@@ -7,12 +7,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tractor, Map as MapIcon, Layers, Image as ImageIcon, BarChart3, Sprout, Trash2, Upload } from 'lucide-react';
+import { Tractor, Map as MapIcon, Layers, Image as ImageIcon, BarChart3, Sprout, Trash2, Upload, Lightbulb, AlertTriangle } from 'lucide-react';
 import {
-  farmsRepo, fieldsRepo, mapsRepo, zonesRepo,
-  fileToDataUrl, LAYER_LABEL, type Farm, type Field, type MapImage,
+  farmsRepo, fieldsRepo, zonesRepo,
+  LAYER_LABEL, type Farm, type Field, type MapImage,
   type MapLayerType, type ManagementZone,
 } from '@/lib/zonasStorage';
+import { mapsDb, compressImage, toMapImage, migrateLegacyMapsFromLocalStorage } from '@/lib/mapStorage';
+import { suggestForMap, type FertilityContext } from '@/lib/mapSuggestions';
 import { loadSoilData, type SoilRecord } from '@/lib/parseXlsx';
 import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
@@ -24,17 +26,40 @@ export function AgroZonasDashboard() {
   const [zones, setZones] = useState<ManagementZone[]>([]);
   const [soil, setSoil] = useState<SoilRecord[]>([]);
 
-  const refresh = () => {
+  const refreshLocal = () => {
     setFarms(farmsRepo.list());
     setFields(fieldsRepo.list());
-    setMaps(mapsRepo.list());
     setZones(zonesRepo.list());
+  };
+  const refreshMaps = async () => {
+    const all = await mapsDb.list();
+    setMaps(all.map(toMapImage));
+  };
+  const refresh = async () => {
+    refreshLocal();
+    await refreshMaps();
   };
 
   useEffect(() => {
-    refresh();
+    (async () => {
+      const migrated = await migrateLegacyMapsFromLocalStorage();
+      if (migrated > 0) toast.success(`${migrated} mapa(s) migrado(s) para o novo armazenamento.`);
+      refreshLocal();
+      await refreshMaps();
+    })();
     loadSoilData().then(setSoil);
   }, []);
+
+  const removeFarmCascade = async (id: string) => {
+    await mapsDb.removeByFarm(id);
+    farmsRepo.remove(id);
+    await refresh();
+  };
+  const removeFieldCascade = async (id: string) => {
+    await mapsDb.removeByField(id);
+    fieldsRepo.remove(id);
+    await refresh();
+  };
 
   return (
     <div className="bg-background">
@@ -59,7 +84,8 @@ export function AgroZonasDashboard() {
           </TabsList>
 
           <TabsContent value="cadastros" className="space-y-4">
-            <CadastrosTab farms={farms} fields={fields} soil={soil} onChange={refresh} />
+            <CadastrosTab farms={farms} fields={fields} soil={soil} onChange={refresh}
+              onRemoveFarm={removeFarmCascade} onRemoveField={removeFieldCascade} />
           </TabsContent>
 
           <TabsContent value="mapas" className="space-y-4">
