@@ -530,6 +530,7 @@ function CorrelacaoTab({ farms, fields, maps, soil }: { farms: Farm[]; fields: F
         <TabsList className="bg-muted">
           <TabsTrigger value="visao"><MapIcon className="h-3.5 w-3.5 mr-1" />Visão lado-a-lado</TabsTrigger>
           <TabsTrigger value="sugestoes"><Lightbulb className="h-3.5 w-3.5 mr-1" />Sugestões agronômicas (VRT)</TabsTrigger>
+          <TabsTrigger value="ia"><Sparkles className="h-3.5 w-3.5 mr-1" />Análise IA das manchas</TabsTrigger>
         </TabsList>
 
         <TabsContent value="visao" className="space-y-4">
@@ -584,7 +585,170 @@ function CorrelacaoTab({ farms, fields, maps, soil }: { farms: Farm[]; fields: F
         <TabsContent value="sugestoes" className="space-y-4">
           <SuggestionsPanel maps={fieldMaps} fert={fertilitySummary as FertilityContext | null} />
         </TabsContent>
+
+        <TabsContent value="ia" className="space-y-4">
+          <AIAnalysisPanel
+            fieldName={fields.find(f => f.id === fieldId)?.name ?? ''}
+            maps={fieldMaps}
+            fert={fertilitySummary as FertilityContext | null}
+          />
+        </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+/* ---------- AI Analysis Panel (vision + zone map generation) ---------- */
+function AIAnalysisPanel({ fieldName, maps, fert }: { fieldName: string; maps: MapImage[]; fert: FertilityContext | null }) {
+  const [loading, setLoading] = useState(false);
+  const [analysis, setAnalysis] = useState<any>(null);
+  const [zoneImage, setZoneImage] = useState<string | null>(null);
+
+  async function urlToDataUrl(url: string): Promise<string> {
+    if (url.startsWith('data:')) return url;
+    const res = await fetch(url);
+    const blob = await res.blob();
+    return await new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result));
+      r.onerror = () => reject(r.error);
+      r.readAsDataURL(blob);
+    });
+  }
+
+  const run = async () => {
+    if (maps.length === 0) { toast.error('Importe mapas deste talhão antes.'); return; }
+    setLoading(true); setAnalysis(null); setZoneImage(null);
+    try {
+      const payloadMaps = await Promise.all(maps.slice(0, 6).map(async m => ({
+        name: m.name,
+        layerType: m.layerType,
+        layerLabel: LAYER_LABEL[m.layerType],
+        year: m.year,
+        dataUrl: await urlToDataUrl(m.dataUrl),
+      })));
+      const { data, error } = await supabase.functions.invoke('analyze-zones', {
+        body: { fieldName, maps: payloadMaps, fertility: fert, mode: 'both' },
+      });
+      if (error) throw error;
+      if ((data as any)?.error) throw new Error((data as any).error);
+      setAnalysis((data as any).analysis);
+      setZoneImage((data as any).zoneImage);
+      toast.success('Análise IA concluída.');
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Falha ao analisar.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardContent className="py-4 flex items-center justify-between gap-3">
+          <div className="text-xs text-muted-foreground">
+            A IA vai examinar até 6 mapas do talhão, avaliar coerência das manchas, sugerir os atributos mais correlacionados para gerar zonas e produzir um mapa-rascunho de zonas de manejo (3 classes).
+          </div>
+          <Button onClick={run} disabled={loading || maps.length === 0}>
+            {loading ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" />Analisando…</> : <><Sparkles className="h-4 w-4 mr-1" />Rodar análise</>}
+          </Button>
+        </CardContent>
+      </Card>
+
+      {analysis && (
+        <div className="grid lg:grid-cols-2 gap-4">
+          <Card>
+            <CardHeader><CardTitle className="text-sm flex items-center gap-2"><Lightbulb className="h-4 w-4 text-primary" />Recomendação de zoneamento</CardTitle></CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              {analysis.resumo && <p className="leading-relaxed">{analysis.resumo}</p>}
+              {analysis.drivers_recomendados && (
+                <div className="rounded-md border border-primary/30 bg-primary/5 p-2">
+                  <p className="font-semibold mb-1">Use estes atributos como driver das zonas:</p>
+                  <p><span className="font-semibold">Primário:</span> {analysis.drivers_recomendados.primario}</p>
+                  {analysis.drivers_recomendados.secundario && (
+                    <p><span className="font-semibold">Secundário:</span> {analysis.drivers_recomendados.secundario}</p>
+                  )}
+                  <p className="text-muted-foreground mt-1">{analysis.drivers_recomendados.justificativa}</p>
+                </div>
+              )}
+              {analysis.vrt_sugerido && (
+                <div>
+                  <p className="font-semibold mb-1">VRT sugerido (variação % sobre população base)</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    <FactorBox label="BAIXA" value={1 + (analysis.vrt_sugerido.baixa_pct ?? 0) / 100} tone="amber" />
+                    <FactorBox label="MÉDIA" value={1 + (analysis.vrt_sugerido.media_pct ?? 0) / 100} tone="primary" />
+                    <FactorBox label="ALTA" value={1 + (analysis.vrt_sugerido.alta_pct ?? 0) / 100} tone="green" />
+                  </div>
+                  {analysis.vrt_sugerido.comentario && <p className="text-muted-foreground mt-2">{analysis.vrt_sugerido.comentario}</p>}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle className="text-sm">Coerência das manchas e correlações</CardTitle></CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              {Array.isArray(analysis.coerencia) && analysis.coerencia.length > 0 && (
+                <div>
+                  <p className="font-semibold mb-1">Coerência por mapa</p>
+                  <ul className="space-y-1">
+                    {analysis.coerencia.map((c: any, i: number) => (
+                      <li key={i} className="flex gap-2">
+                        <Badge variant={c.coerente ? 'default' : 'secondary'} className="text-[10px] shrink-0">
+                          {c.coerente ? 'COERENTE' : 'REVISAR'}
+                        </Badge>
+                        <span><span className="font-semibold">{c.mapa}:</span> {c.observacao}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {Array.isArray(analysis.correlacoes) && analysis.correlacoes.length > 0 && (
+                <div>
+                  <p className="font-semibold mb-1">Correlações observadas</p>
+                  <ul className="space-y-1">
+                    {analysis.correlacoes.map((c: any, i: number) => (
+                      <li key={i} className="flex gap-2">
+                        <Badge variant="outline" className="text-[10px] shrink-0 uppercase">{c.forca}</Badge>
+                        <span><span className="font-semibold">{c.par}:</span> {c.justificativa}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {Array.isArray(analysis.cuidados) && analysis.cuidados.length > 0 && (
+                <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2">
+                  <p className="font-semibold text-amber-700 flex items-center gap-1 mb-1">
+                    <AlertTriangle className="h-3 w-3" />Cuidados
+                  </p>
+                  <ul className="list-disc pl-4 space-y-1 text-amber-700/90">
+                    {analysis.cuidados.map((c: string, i: number) => <li key={i}>{c}</li>)}
+                  </ul>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {zoneImage && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm">Mapa-rascunho de zonas de manejo (sugestão IA)</CardTitle>
+              <a href={zoneImage} download={`zonas-${fieldName || 'talhao'}.png`}>
+                <Button variant="outline" size="sm"><Download className="h-3.5 w-3.5 mr-1" />Baixar</Button>
+              </a>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <img src={zoneImage} alt="Mapa de zonas sugerido" className="w-full max-h-[600px] object-contain bg-muted rounded-md border border-border" />
+            <p className="text-[11px] text-muted-foreground mt-2">
+              Imagem gerada por IA a partir dos mapas importados — use como referência visual; valide com agrônomo antes da prescrição final.
+            </p>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
