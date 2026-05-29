@@ -111,6 +111,11 @@ export const fieldsRepo = {
     write(K.fields, [item, ...list]);
     return item;
   },
+  update: (id: string, patch: Partial<Omit<Field, 'id' | 'createdAt'>>) => {
+    const list = read<Field>(K.fields);
+    const idx = list.findIndex(f => f.id === id);
+    if (idx >= 0) { list[idx] = { ...list[idx], ...patch }; write(K.fields, list); }
+  },
   remove: (id: string) => {
     write(K.fields, read<Field>(K.fields).filter(f => f.id !== id));
     write(K.maps, read<MapImage>(K.maps).filter(m => m.fieldId !== id));
