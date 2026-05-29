@@ -307,7 +307,7 @@ function CadastrosTab({
               return (
                 <li key={f.id} className="flex items-center justify-between py-2 text-sm">
                   <span><strong>{f.name}</strong> <span className="text-muted-foreground">· {farm?.name ?? '—'}</span></span>
-                  <Button variant="ghost" size="icon" onClick={() => { fieldsRepo.remove(f.id); onChange(); }}>
+                  <Button variant="ghost" size="icon" onClick={() => onRemoveField(f.id)}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </li>
