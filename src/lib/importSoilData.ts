@@ -124,7 +124,7 @@ function validateRecord(r: SoilRecord, rowIdx: number, issues: ValidationIssue[]
 // Fazenda | Campo | Média CTC pH | Min | Max | Média pH CaCl | ...
 // ============================================================
 
-function parseBlockFormat(rows: any[][]): ImportResult {
+export function parseBlockFormat(rows: any[][]): ImportResult {
   const issues: ValidationIssue[] = [];
   const records: SoilRecord[] = [];
   let rawCount = 0;
