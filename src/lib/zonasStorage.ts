@@ -22,8 +22,10 @@ export interface Field {
 export type MapLayerType =
   | 'produtividade'
   | 'ndvi'
+  | 'ndvi_media_multianos'
   | 'evi'
   | 'ctc'
+  | 'ctc_media_multianos'
   | 'ph'
   | 'v_percent'
   | 'fertilidade'
@@ -162,8 +164,10 @@ export function fileToDataUrl(file: File): Promise<string> {
 export const LAYER_LABEL: Record<MapLayerType, string> = {
   produtividade: 'Produtividade (colhedora)',
   ndvi: 'NDVI',
+  ndvi_media_multianos: 'NDVI — Média multi-anos',
   evi: 'EVI',
   ctc: 'CTC',
+  ctc_media_multianos: 'CTC — Média multi-anos',
   ph: 'pH',
   v_percent: 'V%',
   fertilidade: 'Fertilidade',
