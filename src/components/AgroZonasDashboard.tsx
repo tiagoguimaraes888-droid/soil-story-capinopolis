@@ -396,7 +396,12 @@ function CadastrosTab({
       </Card>
 
       <Card>
-        <CardHeader><CardTitle className="text-sm">Cadastrados</CardTitle></CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <CardTitle className="text-sm">Cadastrados</CardTitle>
+          <Button variant="outline" size="sm" onClick={deduplicar} title="Mescla fazendas/talhões duplicados e preserva os mapas importados">
+            Deduplicar &amp; normalizar
+          </Button>
+        </CardHeader>
         <CardContent>
           <p className="text-xs font-semibold mb-2">Fazendas ({farms.length})</p>
           <ul className="divide-y divide-border max-h-40 overflow-auto mb-3">
@@ -408,9 +413,12 @@ function CadastrosTab({
                     <span className="text-[10px] text-muted-foreground">· {f.notes.replace('tesa:', '').split('::')[0]}</span>
                   )}
                 </span>
-                <Button variant="ghost" size="icon" onClick={() => onRemoveFarm(f.id)}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => renomearFarm(f)}>Renomear</Button>
+                  <Button variant="ghost" size="icon" onClick={() => onRemoveFarm(f.id)}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </li>
             ))}
             {farms.length === 0 && <li className="text-xs text-muted-foreground py-3">Nenhuma fazenda importada.</li>}
@@ -423,14 +431,21 @@ function CadastrosTab({
               return (
                 <li key={f.id} className="flex items-center justify-between py-2 text-sm">
                   <span><strong>{f.name}</strong> <span className="text-muted-foreground">· {farm?.name ?? '—'}</span></span>
-                  <Button variant="ghost" size="icon" onClick={() => onRemoveField(f.id)}>
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                  <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => renomearField(f)}>Renomear</Button>
+                    <Button variant="ghost" size="icon" onClick={() => onRemoveField(f.id)}>
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 </li>
               );
             })}
             {fields.length === 0 && <li className="text-xs text-muted-foreground py-3">Nenhum talhão.</li>}
           </ul>
+          <p className="text-[11px] text-muted-foreground mt-2">
+            "Deduplicar" mescla fazendas/talhões com nomes equivalentes (ignorando acentos, espaços e maiúsculas) e
+            <strong> preserva todos os mapas e zonas</strong> — sem apagar nada que você já importou.
+          </p>
         </CardContent>
       </Card>
     </div>
