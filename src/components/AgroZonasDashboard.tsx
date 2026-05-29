@@ -107,8 +107,10 @@ export function AgroZonasDashboard() {
 
 /* ---------- Tab: Cadastros (importa da Fertilidade) ---------- */
 function CadastrosTab({
-  farms, fields, soil, onChange,
-}: { farms: Farm[]; fields: Field[]; soil: SoilRecord[]; onChange: () => void }) {
+  farms, fields, soil, onChange, onRemoveFarm, onRemoveField,
+}: { farms: Farm[]; fields: Field[]; soil: SoilRecord[]; onChange: () => void;
+     onRemoveFarm: (id: string) => Promise<void> | void;
+     onRemoveField: (id: string) => Promise<void> | void; }) {
   const [produtor, setProdutor] = useState<string>('');
   const [selectedFazendas, setSelectedFazendas] = useState<Set<string>>(new Set());
   const [selectedCampos, setSelectedCampos] = useState<Set<string>>(new Set()); // key: fazenda||campo
