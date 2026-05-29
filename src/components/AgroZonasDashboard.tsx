@@ -17,6 +17,7 @@ import {
 import { mapsDb, compressImage, toMapImage, migrateLegacyMapsFromLocalStorage } from '@/lib/mapStorage';
 import { suggestForMap, type FertilityContext } from '@/lib/mapSuggestions';
 import { loadSoilData, type SoilRecord } from '@/lib/parseXlsx';
+import { normalizeName, toCanonicalName } from '@/lib/normalizeName';
 import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
 
