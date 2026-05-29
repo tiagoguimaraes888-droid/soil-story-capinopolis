@@ -525,52 +525,147 @@ function CorrelacaoTab({ farms, fields, maps, soil }: { farms: Farm[]; fields: F
         </CardContent>
       </Card>
 
-      <div className="grid lg:grid-cols-3 gap-4">
-        <Card className="lg:col-span-2">
-          <CardHeader><CardTitle className="text-sm">Mapas do talhão ({fieldMaps.length})</CardTitle></CardHeader>
-          <CardContent>
-            {fieldMaps.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-6 text-center">Importe mapas para este talhão na aba "Importar Mapas".</p>
-            ) : (
-              <div className="grid sm:grid-cols-2 gap-3">
-                {fieldMaps.map(m => (
-                  <div key={m.id} className="border border-border rounded-md overflow-hidden">
-                    <img src={m.dataUrl} alt={m.name} className="w-full h-56 object-contain bg-muted" />
-                    <div className="p-2">
-                      <p className="text-xs font-semibold">{m.name}</p>
-                      <div className="flex gap-1 mt-1">
-                        <Badge variant="secondary" className="text-[10px]">{LAYER_LABEL[m.layerType]}</Badge>
-                        {m.year && <Badge variant="outline" className="text-[10px]">{m.year}</Badge>}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+      <Tabs defaultValue="visao" className="space-y-4">
+        <TabsList className="bg-muted">
+          <TabsTrigger value="visao"><MapIcon className="h-3.5 w-3.5 mr-1" />Visão lado-a-lado</TabsTrigger>
+          <TabsTrigger value="sugestoes"><Lightbulb className="h-3.5 w-3.5 mr-1" />Sugestões agronômicas (VRT)</TabsTrigger>
+        </TabsList>
 
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Fertilidade — resumo {fertilitySummary ? `(${fertilitySummary.ano})` : ''}</CardTitle></CardHeader>
-          <CardContent>
-            {!fertilitySummary ? (
-              <p className="text-xs text-muted-foreground py-6">Selecione um produtor para ver o resumo de 0-20 cm.</p>
-            ) : (
-              <div className="space-y-2 text-sm">
-                <Row label="pH" value={fertilitySummary.ph.toFixed(2)} status={fertilitySummary.ph < 5.2 ? 'low' : fertilitySummary.ph > 6.5 ? 'high' : 'ok'} />
-                <Row label="CTC (cmolc/dm³)" value={fertilitySummary.ctc.toFixed(1)} status={fertilitySummary.ctc < 6 ? 'low' : 'ok'} />
-                <Row label="V%" value={`${fertilitySummary.v.toFixed(0)}%`} status={fertilitySummary.v < 50 ? 'low' : 'ok'} />
-                <Row label="m% (sat. Al)" value={`${fertilitySummary.m.toFixed(0)}%`} status={fertilitySummary.m > 10 ? 'high' : 'ok'} />
-                <Row label="P (mg/dm³)" value={fertilitySummary.p.toFixed(1)} status={fertilitySummary.p < 10 ? 'low' : 'ok'} />
-                <Row label="K (mg/dm³)" value={fertilitySummary.k.toFixed(1)} status={fertilitySummary.k < 60 ? 'low' : 'ok'} />
-                <Row label="Ca (cmolc/dm³)" value={fertilitySummary.ca.toFixed(2)} />
-                <Row label="Mg (cmolc/dm³)" value={fertilitySummary.mg.toFixed(2)} />
-                <p className="text-[11px] text-muted-foreground mt-3">{fertilitySummary.count} amostra(s) na profundidade 0-20cm.</p>
+        <TabsContent value="visao" className="space-y-4">
+          <div className="grid lg:grid-cols-3 gap-4">
+            <Card className="lg:col-span-2">
+              <CardHeader><CardTitle className="text-sm">Mapas do talhão ({fieldMaps.length})</CardTitle></CardHeader>
+              <CardContent>
+                {fieldMaps.length === 0 ? (
+                  <p className="text-xs text-muted-foreground py-6 text-center">Importe mapas para este talhão na aba "Importar Mapas".</p>
+                ) : (
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    {fieldMaps.map(m => (
+                      <div key={m.id} className="border border-border rounded-md overflow-hidden">
+                        <img src={m.dataUrl} alt={m.name} className="w-full h-56 object-contain bg-muted" loading="lazy" />
+                        <div className="p-2">
+                          <p className="text-xs font-semibold">{m.name}</p>
+                          <div className="flex gap-1 mt-1">
+                            <Badge variant="secondary" className="text-[10px]">{LAYER_LABEL[m.layerType]}</Badge>
+                            {m.year && <Badge variant="outline" className="text-[10px]">{m.year}</Badge>}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader><CardTitle className="text-sm">Fertilidade — resumo {fertilitySummary ? `(${fertilitySummary.ano})` : ''}</CardTitle></CardHeader>
+              <CardContent>
+                {!fertilitySummary ? (
+                  <p className="text-xs text-muted-foreground py-6">Selecione um produtor para ver o resumo de 0-20 cm.</p>
+                ) : (
+                  <div className="space-y-2 text-sm">
+                    <Row label="pH" value={fertilitySummary.ph.toFixed(2)} status={fertilitySummary.ph < 5.2 ? 'low' : fertilitySummary.ph > 6.5 ? 'high' : 'ok'} />
+                    <Row label="CTC (cmolc/dm³)" value={fertilitySummary.ctc.toFixed(1)} status={fertilitySummary.ctc < 6 ? 'low' : 'ok'} />
+                    <Row label="V%" value={`${fertilitySummary.v.toFixed(0)}%`} status={fertilitySummary.v < 50 ? 'low' : 'ok'} />
+                    <Row label="m% (sat. Al)" value={`${fertilitySummary.m.toFixed(0)}%`} status={fertilitySummary.m > 10 ? 'high' : 'ok'} />
+                    <Row label="P (mg/dm³)" value={fertilitySummary.p.toFixed(1)} status={fertilitySummary.p < 10 ? 'low' : 'ok'} />
+                    <Row label="K (mg/dm³)" value={fertilitySummary.k.toFixed(1)} status={fertilitySummary.k < 60 ? 'low' : 'ok'} />
+                    <Row label="Ca (cmolc/dm³)" value={fertilitySummary.ca.toFixed(2)} />
+                    <Row label="Mg (cmolc/dm³)" value={fertilitySummary.mg.toFixed(2)} />
+                    <p className="text-[11px] text-muted-foreground mt-3">{fertilitySummary.count} amostra(s) na profundidade 0-20cm.</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="sugestoes" className="space-y-4">
+          <SuggestionsPanel maps={fieldMaps} fert={fertilitySummary as FertilityContext | null} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function SuggestionsPanel({ maps, fert }: { maps: MapImage[]; fert: FertilityContext | null }) {
+  if (maps.length === 0) {
+    return (
+      <Card><CardContent className="py-8 text-center text-xs text-muted-foreground">
+        Selecione um talhão com mapas importados para ver sugestões de VRT por camada.
+      </CardContent></Card>
+    );
+  }
+  return (
+    <div className="grid md:grid-cols-2 gap-4">
+      {maps.map(m => {
+        const s = suggestForMap(m, fert);
+        return (
+          <Card key={m.id}>
+            <CardHeader className="pb-2">
+              <div className="flex items-start gap-3">
+                <img src={m.dataUrl} alt={m.name} className="w-20 h-20 object-cover rounded-md border border-border" loading="lazy" />
+                <div className="flex-1 min-w-0">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Lightbulb className="h-4 w-4 text-primary" />{s.title}
+                  </CardTitle>
+                  <p className="text-[11px] text-muted-foreground truncate mt-1">{m.name}</p>
+                  <div className="flex gap-1 mt-1 flex-wrap">
+                    <Badge variant="secondary" className="text-[10px]">{LAYER_LABEL[m.layerType]}</Badge>
+                    {m.year && <Badge variant="outline" className="text-[10px]">{m.year}</Badge>}
+                  </div>
+                </div>
               </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              <div>
+                <p className="font-semibold mb-1">Racional agronômico</p>
+                <p className="text-muted-foreground leading-relaxed">{s.rationale}</p>
+              </div>
+              <div>
+                <p className="font-semibold mb-1">Regra de taxa variável</p>
+                <p className="text-muted-foreground leading-relaxed">{s.vrtRule}</p>
+              </div>
+              <div>
+                <p className="font-semibold mb-1">Fatores sugeridos (multiplicar pela população base)</p>
+                <div className="grid grid-cols-3 gap-2">
+                  <FactorBox label="BAIXA" value={s.factors.low} tone="amber" />
+                  <FactorBox label="MÉDIA" value={s.factors.mid} tone="primary" />
+                  <FactorBox label="ALTA" value={s.factors.high} tone="green" />
+                </div>
+                {s.basePopulationHint && (
+                  <p className="text-[11px] text-muted-foreground mt-2">{s.basePopulationHint}</p>
+                )}
+              </div>
+              {s.cautions && s.cautions.length > 0 && (
+                <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2">
+                  <p className="font-semibold text-amber-700 flex items-center gap-1 mb-1">
+                    <AlertTriangle className="h-3 w-3" />Atenção
+                  </p>
+                  <ul className="list-disc pl-4 space-y-1 text-amber-700/90">
+                    {s.cautions.map((c, i) => <li key={i}>{c}</li>)}
+                  </ul>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+function FactorBox({ label, value, tone }: { label: string; value: number; tone: 'amber' | 'primary' | 'green' }) {
+  const cls = tone === 'amber'
+    ? 'bg-amber-500/10 text-amber-700'
+    : tone === 'green'
+      ? 'bg-green-600/10 text-green-700'
+      : 'bg-primary/10 text-primary';
+  return (
+    <div className={`rounded-md p-2 ${cls}`}>
+      <p className="text-[10px] font-semibold uppercase">{label}</p>
+      <p className="text-sm font-mono mt-1">{value.toFixed(2)}x</p>
+      <p className="text-[10px] text-muted-foreground">{((value - 1) * 100).toFixed(0)}%</p>
     </div>
   );
 }
