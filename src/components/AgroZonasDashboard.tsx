@@ -59,7 +59,7 @@ export function AgroZonasDashboard() {
           </TabsList>
 
           <TabsContent value="cadastros" className="space-y-4">
-            <CadastrosTab farms={farms} fields={fields} onChange={refresh} />
+            <CadastrosTab farms={farms} fields={fields} soil={soil} onChange={refresh} />
           </TabsContent>
 
           <TabsContent value="mapas" className="space-y-4">
