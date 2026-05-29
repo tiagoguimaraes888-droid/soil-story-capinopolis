@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { Dashboard } from '@/components/Dashboard';
 import { SamplingDashboard } from '@/components/SamplingDashboard';
+import { AgroZonasDashboard } from '@/components/AgroZonasDashboard';
 import { ThemeToggle } from '@/components/ThemeToggle';
-import { Leaf, ClipboardList } from 'lucide-react';
+import { Leaf, ClipboardList, Sprout } from 'lucide-react';
 import tesaLogo from '@/assets/tesa-logo.png';
 
+type ModuleKey = 'fertilidade' | 'amostragem' | 'zonas';
+
 const Index = () => {
-  const [activeModule, setActiveModule] = useState<'fertilidade' | 'amostragem'>('fertilidade');
+  const [activeModule, setActiveModule] = useState<ModuleKey>('fertilidade');
 
   return (
     <div className="min-h-screen bg-background">
