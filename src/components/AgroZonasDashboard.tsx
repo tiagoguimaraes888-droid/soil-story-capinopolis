@@ -461,10 +461,67 @@ function MapasTab({ farms, fields, maps, onChange }: { farms: Farm[]; fields: Fi
   const [source, setSource] = useState('');
   const [files, setFiles] = useState<File[]>([]);
 
-  const fieldOptions = useMemo(() => fields.map(f => {
-    const farm = farms.find(x => x.id === f.farmId);
-    return { id: f.id, label: `${farm?.name ?? '—'} / ${f.name}` };
-  }), [fields, farms]);
+  const fieldOptions = useMemo(() => {
+    return fields
+      .map(f => {
+        const farm = farms.find(x => x.id === f.farmId);
+        return { id: f.id, farmName: farm?.name ?? '—', fieldName: f.name, label: `${farm?.name ?? '—'} / ${f.name}` };
+      })
+      .sort((a, b) => a.farmName.localeCompare(b.farmName) || a.fieldName.localeCompare(b.fieldName));
+  }, [fields, farms]);
+
+  // Filtros da galeria (mantém os mapas SEPARADOS por fazenda/talhão)
+  const [filterFarmId, setFilterFarmId] = useState<string>('all');
+  const [filterFieldId, setFilterFieldId] = useState<string>('all');
+
+  const farmsSorted = useMemo(
+    () => [...farms].sort((a, b) => a.name.localeCompare(b.name)),
+    [farms],
+  );
+
+  const filteredMaps = useMemo(() => {
+    return maps.filter(m => {
+      if (filterFarmId !== 'all' && m.farmId !== filterFarmId) return false;
+      if (filterFieldId !== 'all' && m.fieldId !== filterFieldId) return false;
+      return true;
+    });
+  }, [maps, filterFarmId, filterFieldId]);
+
+  // Agrupa por Fazenda -> Talhão (sem misturar talhões diferentes)
+  const groupedMaps = useMemo(() => {
+    const byFarm = new Map<string, Map<string, MapImage[]>>();
+    for (const m of filteredMaps) {
+      const byField = byFarm.get(m.farmId) ?? new Map<string, MapImage[]>();
+      const arr = byField.get(m.fieldId) ?? [];
+      arr.push(m);
+      byField.set(m.fieldId, arr);
+      byFarm.set(m.farmId, byField);
+    }
+    const out: Array<{
+      farm: Farm | undefined;
+      groups: Array<{ field: Field | undefined; items: MapImage[] }>;
+    }> = [];
+    for (const [farmId, byField] of byFarm.entries()) {
+      const farm = farms.find(f => f.id === farmId);
+      const groups: Array<{ field: Field | undefined; items: MapImage[] }> = [];
+      for (const [fId, items] of byField.entries()) {
+        const field = fields.find(f => f.id === fId);
+        items.sort((a, b) => b.createdAt - a.createdAt);
+        groups.push({ field, items });
+      }
+      groups.sort((a, b) => (a.field?.name ?? '').localeCompare(b.field?.name ?? ''));
+      out.push({ farm, groups });
+    }
+    out.sort((a, b) => (a.farm?.name ?? '').localeCompare(b.farm?.name ?? ''));
+    return out;
+  }, [filteredMaps, farms, fields]);
+
+  const fieldsOfFilterFarm = useMemo(() => {
+    if (filterFarmId === 'all') return [] as Field[];
+    return fields
+      .filter(f => f.farmId === filterFarmId)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [fields, filterFarmId]);
 
   const [importing, setImporting] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
