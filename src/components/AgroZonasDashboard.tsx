@@ -292,7 +292,7 @@ function CadastrosTab({
                     <span className="text-[10px] text-muted-foreground">· {f.notes.replace('tesa:', '').split('::')[0]}</span>
                   )}
                 </span>
-                <Button variant="ghost" size="icon" onClick={() => { farmsRepo.remove(f.id); onChange(); }}>
+                <Button variant="ghost" size="icon" onClick={() => onRemoveFarm(f.id)}>
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </li>
