@@ -335,27 +335,45 @@ function MapasTab({ farms, fields, maps, onChange }: { farms: Farm[]; fields: Fi
     return { id: f.id, label: `${farm?.name ?? '—'} / ${f.name}` };
   }), [fields, farms]);
 
+  const [importing, setImporting] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+
   async function handleImport() {
     if (!fieldId) return toast.error('Selecione o talhão');
     if (files.length === 0) return toast.error('Selecione 1 ou mais arquivos de imagem');
     const field = fields.find(f => f.id === fieldId)!;
-    for (const file of files) {
-      if (!file.type.startsWith('image/')) { toast.error(`Arquivo "${file.name}" não é imagem.`); continue; }
-      const dataUrl = await fileToDataUrl(file);
-      mapsRepo.create({
-        fieldId,
-        farmId: field.farmId,
-        layerType,
-        name: name.trim() || file.name.replace(/\.[^.]+$/, ''),
-        year: year ? Number(year) : undefined,
-        source: source.trim() || undefined,
-        dataUrl,
-      });
+    setImporting(true);
+    setProgress({ done: 0, total: files.length });
+    let ok = 0, fail = 0;
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      try {
+        if (!file.type.startsWith('image/')) { toast.error(`"${file.name}" não é imagem.`); fail++; continue; }
+        const { blob, width, height, mime } = await compressImage(file, { maxDim: 1800, quality: 0.82 });
+        await mapsDb.create({
+          fieldId,
+          farmId: field.farmId,
+          layerType,
+          name: name.trim() || file.name.replace(/\.[^.]+$/, ''),
+          year: year ? Number(year) : undefined,
+          source: source.trim() || undefined,
+          blob, mime, width, height, bytes: blob.size,
+        });
+        ok++;
+      } catch (e) {
+        console.error('Falha ao importar', file.name, e);
+        toast.error(`Falha em "${file.name}": ${(e as Error).message}`);
+        fail++;
+      }
+      setProgress({ done: i + 1, total: files.length });
     }
-    toast.success(`${files.length} mapa(s) importado(s)`);
+    setImporting(false);
+    setProgress(null);
+    if (ok) toast.success(`${ok} mapa(s) importado(s)${fail ? ` · ${fail} falha(s)` : ''}`);
     setFiles([]); setName('');
-    onChange();
+    await onChange();
   }
+
 
   return (
     <div className="grid lg:grid-cols-2 gap-4">
