@@ -22,8 +22,10 @@ export interface Field {
 export type MapLayerType =
   | 'produtividade'
   | 'ndvi'
+  | 'ndvi_media_multianos'
   | 'evi'
   | 'ctc'
+  | 'ctc_media_multianos'
   | 'ph'
   | 'v_percent'
   | 'fertilidade'
