@@ -17,6 +17,7 @@ import {
 import { mapsDb, compressImage, toMapImage, migrateLegacyMapsFromLocalStorage } from '@/lib/mapStorage';
 import { suggestForMap, type FertilityContext } from '@/lib/mapSuggestions';
 import { loadSoilData, type SoilRecord } from '@/lib/parseXlsx';
+import { normalizeName, toCanonicalName } from '@/lib/normalizeName';
 import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
 
@@ -155,7 +156,7 @@ function CadastrosTab({
   };
 
   // Dedupe key stored in Farm.notes so we don't recreate farms already imported.
-  const farmKey = (prod: string, faz: string) => `tesa:${prod}::${faz}`;
+  const farmKey = (prod: string, faz: string) => `tesa:${prod}::${toCanonicalName(faz)}`;
 
   function importarSelecionados() {
     if (!produtor) return toast.error('Selecione um produtor (cliente)');
@@ -164,14 +165,19 @@ function CadastrosTab({
     let createdFarms = 0;
     let createdFields = 0;
 
-    // Ensure farms exist
+    // Ensure farms exist (match by canonical key in notes, fallback by canonical name)
     const farmIdByFaz = new Map<string, string>();
     for (const faz of selectedFazendas) {
       const key = farmKey(produtor, faz);
-      let farm = farms.find(f => f.notes === key) ?? farmsRepo.list().find(f => f.notes === key);
+      const allFarms = farmsRepo.list();
+      let farm =
+        allFarms.find(f => f.notes === key) ??
+        allFarms.find(f => toCanonicalName(f.name) === toCanonicalName(faz));
       if (!farm) {
-        farm = farmsRepo.create({ name: `${faz}`, notes: key });
+        farm = farmsRepo.create({ name: normalizeName(faz), notes: key });
         createdFarms++;
+      } else if (!farm.notes) {
+        farmsRepo.update(farm.id, { notes: key });
       }
       farmIdByFaz.set(faz, farm.id);
     }
@@ -187,9 +193,11 @@ function CadastrosTab({
         selectedCampos.size === 0 ? true : selectedCampos.has(`${faz}||${c}`)
       );
       for (const campo of camposToAdd) {
-        const exists = allFields.some(f => f.farmId === farmId && f.name === campo);
+        const canon = toCanonicalName(campo);
+        const exists = allFields.some(f => f.farmId === farmId && toCanonicalName(f.name) === canon);
         if (exists) continue;
-        fieldsRepo.create({ farmId, name: campo });
+        const created = fieldsRepo.create({ farmId, name: normalizeName(campo) });
+        allFields.push(created);
         createdFields++;
       }
     }
@@ -197,6 +205,113 @@ function CadastrosTab({
     toast.success(`Importado: ${createdFarms} fazenda(s) e ${createdFields} talhão(ões)`);
     setSelectedFazendas(new Set());
     setSelectedCampos(new Set());
+    onChange();
+  }
+
+  async function deduplicar() {
+    const allFarms = farmsRepo.list();
+    const allFields = fieldsRepo.list();
+    const allZones = zonesRepo.list();
+
+    // 1) Group farms by produtor+canonical name (or just canonical name when no produtor key)
+    const farmKeyOf = (f: Farm) => {
+      const prod = f.notes?.startsWith('tesa:') ? f.notes.replace('tesa:', '').split('::')[0] : '';
+      return `${prod}||${toCanonicalName(f.name)}`;
+    };
+    const farmGroups = new Map<string, Farm[]>();
+    for (const f of allFarms) {
+      const k = farmKeyOf(f);
+      const arr = farmGroups.get(k) ?? [];
+      arr.push(f);
+      farmGroups.set(k, arr);
+    }
+    const farmRemap = new Map<string, string>(); // oldId -> keeperId
+    let mergedFarms = 0;
+    for (const group of farmGroups.values()) {
+      if (group.length < 2) continue;
+      group.sort((a, b) => a.createdAt - b.createdAt);
+      const keeper = group[0];
+      // Normalize keeper name
+      farmsRepo.update(keeper.id, { name: normalizeName(keeper.name) });
+      for (const dup of group.slice(1)) {
+        farmRemap.set(dup.id, keeper.id);
+        mergedFarms++;
+      }
+    }
+    // Apply farm remap: move fields and maps to keeper, then delete dup farms (without cascade)
+    for (const f of allFields) {
+      const tgt = farmRemap.get(f.farmId);
+      if (tgt) fieldsRepo.update(f.id, { farmId: tgt });
+    }
+    for (const [oldId, newId] of farmRemap.entries()) {
+      await mapsDb.reassignFarm(oldId, newId);
+    }
+    // Remove duplicate farms WITHOUT cascading (their children were reassigned)
+    if (farmRemap.size > 0) {
+      const remaining = farmsRepo.list().filter(f => !farmRemap.has(f.id));
+      localStorage.setItem('tesa.zonas.farms', JSON.stringify(remaining));
+    }
+
+    // 2) Group fields by farmId + canonical name
+    const freshFields = fieldsRepo.list();
+    const fieldGroups = new Map<string, Field[]>();
+    for (const f of freshFields) {
+      const k = `${f.farmId}||${toCanonicalName(f.name)}`;
+      const arr = fieldGroups.get(k) ?? [];
+      arr.push(f);
+      fieldGroups.set(k, arr);
+    }
+    const fieldRemap = new Map<string, { id: string; farmId: string }>();
+    let mergedFields = 0;
+    for (const group of fieldGroups.values()) {
+      if (group.length < 2) continue;
+      group.sort((a, b) => a.createdAt - b.createdAt);
+      const keeper = group[0];
+      fieldsRepo.update(keeper.id, { name: normalizeName(keeper.name) });
+      for (const dup of group.slice(1)) {
+        fieldRemap.set(dup.id, { id: keeper.id, farmId: keeper.farmId });
+        mergedFields++;
+      }
+    }
+    // Reassign maps
+    for (const [oldId, target] of fieldRemap.entries()) {
+      await mapsDb.reassignField(oldId, target.id, target.farmId);
+    }
+    // Reassign zones
+    for (const z of allZones) {
+      const tgt = fieldRemap.get(z.fieldId);
+      if (tgt) zonesRepo.upsert({ ...z, fieldId: tgt.id });
+    }
+    // Remove duplicate fields without cascading
+    if (fieldRemap.size > 0) {
+      const remaining = fieldsRepo.list().filter(f => !fieldRemap.has(f.id));
+      localStorage.setItem('tesa.zonas.fields', JSON.stringify(remaining));
+    }
+
+    // 3) Normalize remaining names
+    for (const f of farmsRepo.list()) {
+      const n = normalizeName(f.name);
+      if (n !== f.name) farmsRepo.update(f.id, { name: n });
+    }
+    for (const f of fieldsRepo.list()) {
+      const n = normalizeName(f.name);
+      if (n !== f.name) fieldsRepo.update(f.id, { name: n });
+    }
+
+    toast.success(`Deduplicação concluída — ${mergedFarms} fazenda(s) e ${mergedFields} talhão(ões) mesclado(s).`);
+    onChange();
+  }
+
+  function renomearFarm(f: Farm) {
+    const novo = window.prompt('Novo nome da fazenda:', f.name);
+    if (!novo || !novo.trim()) return;
+    farmsRepo.update(f.id, { name: normalizeName(novo) });
+    onChange();
+  }
+  function renomearField(f: Field) {
+    const novo = window.prompt('Novo nome do talhão:', f.name);
+    if (!novo || !novo.trim()) return;
+    fieldsRepo.update(f.id, { name: normalizeName(novo) });
     onChange();
   }
 
@@ -281,7 +396,12 @@ function CadastrosTab({
       </Card>
 
       <Card>
-        <CardHeader><CardTitle className="text-sm">Cadastrados</CardTitle></CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <CardTitle className="text-sm">Cadastrados</CardTitle>
+          <Button variant="outline" size="sm" onClick={deduplicar} title="Mescla fazendas/talhões duplicados e preserva os mapas importados">
+            Deduplicar &amp; normalizar
+          </Button>
+        </CardHeader>
         <CardContent>
           <p className="text-xs font-semibold mb-2">Fazendas ({farms.length})</p>
           <ul className="divide-y divide-border max-h-40 overflow-auto mb-3">
@@ -293,9 +413,12 @@ function CadastrosTab({
                     <span className="text-[10px] text-muted-foreground">· {f.notes.replace('tesa:', '').split('::')[0]}</span>
                   )}
                 </span>
-                <Button variant="ghost" size="icon" onClick={() => onRemoveFarm(f.id)}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => renomearFarm(f)}>Renomear</Button>
+                  <Button variant="ghost" size="icon" onClick={() => onRemoveFarm(f.id)}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </li>
             ))}
             {farms.length === 0 && <li className="text-xs text-muted-foreground py-3">Nenhuma fazenda importada.</li>}
@@ -308,14 +431,21 @@ function CadastrosTab({
               return (
                 <li key={f.id} className="flex items-center justify-between py-2 text-sm">
                   <span><strong>{f.name}</strong> <span className="text-muted-foreground">· {farm?.name ?? '—'}</span></span>
-                  <Button variant="ghost" size="icon" onClick={() => onRemoveField(f.id)}>
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                  <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => renomearField(f)}>Renomear</Button>
+                    <Button variant="ghost" size="icon" onClick={() => onRemoveField(f.id)}>
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 </li>
               );
             })}
             {fields.length === 0 && <li className="text-xs text-muted-foreground py-3">Nenhum talhão.</li>}
           </ul>
+          <p className="text-[11px] text-muted-foreground mt-2">
+            "Deduplicar" mescla fazendas/talhões com nomes equivalentes (ignorando acentos, espaços e maiúsculas) e
+            <strong> preserva todos os mapas e zonas</strong> — sem apagar nada que você já importou.
+          </p>
         </CardContent>
       </Card>
     </div>

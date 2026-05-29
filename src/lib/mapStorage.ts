@@ -147,6 +147,24 @@ export const mapsDb = {
     const all = await this.list();
     await Promise.all(all.filter(m => m.farmId === farmId).map(m => this.remove(m.id)));
   },
+  async reassignField(fromFieldId: string, toFieldId: string, toFarmId: string): Promise<number> {
+    const all = await this.list();
+    const targets = all.filter(m => m.fieldId === fromFieldId);
+    for (const m of targets) {
+      const next: StoredMap = { ...m, fieldId: toFieldId, farmId: toFarmId };
+      await tx<IDBValidKey>('readwrite', store => store.put(next));
+    }
+    return targets.length;
+  },
+  async reassignFarm(fromFarmId: string, toFarmId: string): Promise<number> {
+    const all = await this.list();
+    const targets = all.filter(m => m.farmId === fromFarmId);
+    for (const m of targets) {
+      const next: StoredMap = { ...m, farmId: toFarmId };
+      await tx<IDBValidKey>('readwrite', store => store.put(next));
+    }
+    return targets.length;
+  },
 };
 
 // Convert StoredMap -> MapImage-compatible object with objectURL as dataUrl.
