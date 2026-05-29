@@ -607,32 +607,85 @@ function MapasTab({ farms, fields, maps, onChange }: { farms: Farm[]; fields: Fi
       </Card>
 
       <Card>
-        <CardHeader><CardTitle className="text-sm">Mapas importados ({maps.length})</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle className="text-sm">Mapas importados ({maps.length})</CardTitle>
+          <div className="grid grid-cols-2 gap-2 mt-2">
+            <div>
+              <Label className="text-[11px]">Filtrar fazenda</Label>
+              <Select
+                value={filterFarmId}
+                onValueChange={v => { setFilterFarmId(v); setFilterFieldId('all'); }}
+              >
+                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas as fazendas</SelectItem>
+                  {farmsSorted.map(f => <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-[11px]">Filtrar talhão</Label>
+              <Select
+                value={filterFieldId}
+                onValueChange={setFilterFieldId}
+                disabled={filterFarmId === 'all'}
+              >
+                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos os talhões</SelectItem>
+                  {fieldsOfFilterFarm.map(f => <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 gap-3 max-h-[520px] overflow-auto">
-            {maps.map(m => {
-              const field = fields.find(f => f.id === m.fieldId);
-              const farm = farms.find(f => f.id === m.farmId);
-              return (
-                <div key={m.id} className="border border-border rounded-md overflow-hidden bg-card">
-                  <img src={m.dataUrl} alt={m.name} className="w-full h-32 object-cover" />
-                  <div className="p-2 space-y-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-xs font-semibold truncate">{m.name}</p>
-                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={async () => { await mapsDb.remove(m.id); await onChange(); }}>
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </div>
-                    <div className="flex flex-wrap gap-1">
-                      <Badge variant="secondary" className="text-[10px]">{LAYER_LABEL[m.layerType]}</Badge>
-                      {m.year && <Badge variant="outline" className="text-[10px]">{m.year}</Badge>}
-                    </div>
-                    <p className="text-[10px] text-muted-foreground truncate">{farm?.name} / {field?.name}</p>
-                  </div>
+          <div className="space-y-4 max-h-[560px] overflow-auto pr-1">
+            {groupedMaps.map(({ farm, groups }) => (
+              <div key={farm?.id ?? 'sem-fazenda'} className="space-y-2">
+                <div className="flex items-center gap-2 sticky top-0 bg-card/95 backdrop-blur py-1 z-10">
+                  <Tractor className="h-3.5 w-3.5 text-primary" />
+                  <h4 className="text-xs font-semibold">{farm?.name ?? 'Fazenda removida'}</h4>
+                  <Badge variant="outline" className="text-[10px]">
+                    {groups.reduce((a, g) => a + g.items.length, 0)} mapa(s)
+                  </Badge>
                 </div>
-              );
-            })}
-            {maps.length === 0 && <p className="col-span-2 text-xs text-muted-foreground py-6 text-center">Nenhum mapa importado ainda.</p>}
+                {groups.map(({ field, items }) => (
+                  <div key={field?.id ?? 'sem-talhao'} className="rounded-md border border-border/60 p-2 bg-muted/30">
+                    <div className="flex items-center gap-2 mb-2">
+                      <MapIcon className="h-3 w-3 text-muted-foreground" />
+                      <p className="text-[11px] font-medium">{field?.name ?? 'Talhão removido'}</p>
+                      <Badge variant="secondary" className="text-[10px]">{items.length}</Badge>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {items.map(m => (
+                        <div key={m.id} className="border border-border rounded-md overflow-hidden bg-card">
+                          <img src={m.dataUrl} alt={m.name} className="w-full h-28 object-cover" />
+                          <div className="p-2 space-y-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-xs font-semibold truncate">{m.name}</p>
+                              <Button variant="ghost" size="icon" className="h-6 w-6"
+                                onClick={async () => { await mapsDb.remove(m.id); await onChange(); }}>
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              <Badge variant="secondary" className="text-[10px]">{LAYER_LABEL[m.layerType]}</Badge>
+                              {m.year && <Badge variant="outline" className="text-[10px]">{m.year}</Badge>}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ))}
+            {groupedMaps.length === 0 && (
+              <p className="text-xs text-muted-foreground py-6 text-center">
+                {maps.length === 0 ? 'Nenhum mapa importado ainda.' : 'Nenhum mapa para o filtro selecionado.'}
+              </p>
+            )}
           </div>
         </CardContent>
       </Card>
