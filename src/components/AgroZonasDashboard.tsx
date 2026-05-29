@@ -461,10 +461,67 @@ function MapasTab({ farms, fields, maps, onChange }: { farms: Farm[]; fields: Fi
   const [source, setSource] = useState('');
   const [files, setFiles] = useState<File[]>([]);
 
-  const fieldOptions = useMemo(() => fields.map(f => {
-    const farm = farms.find(x => x.id === f.farmId);
-    return { id: f.id, label: `${farm?.name ?? '—'} / ${f.name}` };
-  }), [fields, farms]);
+  const fieldOptions = useMemo(() => {
+    return fields
+      .map(f => {
+        const farm = farms.find(x => x.id === f.farmId);
+        return { id: f.id, farmName: farm?.name ?? '—', fieldName: f.name, label: `${farm?.name ?? '—'} / ${f.name}` };
+      })
+      .sort((a, b) => a.farmName.localeCompare(b.farmName) || a.fieldName.localeCompare(b.fieldName));
+  }, [fields, farms]);
+
+  // Filtros da galeria (mantém os mapas SEPARADOS por fazenda/talhão)
+  const [filterFarmId, setFilterFarmId] = useState<string>('all');
+  const [filterFieldId, setFilterFieldId] = useState<string>('all');
+
+  const farmsSorted = useMemo(
+    () => [...farms].sort((a, b) => a.name.localeCompare(b.name)),
+    [farms],
+  );
+
+  const filteredMaps = useMemo(() => {
+    return maps.filter(m => {
+      if (filterFarmId !== 'all' && m.farmId !== filterFarmId) return false;
+      if (filterFieldId !== 'all' && m.fieldId !== filterFieldId) return false;
+      return true;
+    });
+  }, [maps, filterFarmId, filterFieldId]);
+
+  // Agrupa por Fazenda -> Talhão (sem misturar talhões diferentes)
+  const groupedMaps = useMemo(() => {
+    const byFarm = new Map<string, Map<string, MapImage[]>>();
+    for (const m of filteredMaps) {
+      const byField = byFarm.get(m.farmId) ?? new Map<string, MapImage[]>();
+      const arr = byField.get(m.fieldId) ?? [];
+      arr.push(m);
+      byField.set(m.fieldId, arr);
+      byFarm.set(m.farmId, byField);
+    }
+    const out: Array<{
+      farm: Farm | undefined;
+      groups: Array<{ field: Field | undefined; items: MapImage[] }>;
+    }> = [];
+    for (const [farmId, byField] of byFarm.entries()) {
+      const farm = farms.find(f => f.id === farmId);
+      const groups: Array<{ field: Field | undefined; items: MapImage[] }> = [];
+      for (const [fId, items] of byField.entries()) {
+        const field = fields.find(f => f.id === fId);
+        items.sort((a, b) => b.createdAt - a.createdAt);
+        groups.push({ field, items });
+      }
+      groups.sort((a, b) => (a.field?.name ?? '').localeCompare(b.field?.name ?? ''));
+      out.push({ farm, groups });
+    }
+    out.sort((a, b) => (a.farm?.name ?? '').localeCompare(b.farm?.name ?? ''));
+    return out;
+  }, [filteredMaps, farms, fields]);
+
+  const fieldsOfFilterFarm = useMemo(() => {
+    if (filterFarmId === 'all') return [] as Field[];
+    return fields
+      .filter(f => f.farmId === filterFarmId)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [fields, filterFarmId]);
 
   const [importing, setImporting] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -550,32 +607,85 @@ function MapasTab({ farms, fields, maps, onChange }: { farms: Farm[]; fields: Fi
       </Card>
 
       <Card>
-        <CardHeader><CardTitle className="text-sm">Mapas importados ({maps.length})</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle className="text-sm">Mapas importados ({maps.length})</CardTitle>
+          <div className="grid grid-cols-2 gap-2 mt-2">
+            <div>
+              <Label className="text-[11px]">Filtrar fazenda</Label>
+              <Select
+                value={filterFarmId}
+                onValueChange={v => { setFilterFarmId(v); setFilterFieldId('all'); }}
+              >
+                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas as fazendas</SelectItem>
+                  {farmsSorted.map(f => <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-[11px]">Filtrar talhão</Label>
+              <Select
+                value={filterFieldId}
+                onValueChange={setFilterFieldId}
+                disabled={filterFarmId === 'all'}
+              >
+                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos os talhões</SelectItem>
+                  {fieldsOfFilterFarm.map(f => <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 gap-3 max-h-[520px] overflow-auto">
-            {maps.map(m => {
-              const field = fields.find(f => f.id === m.fieldId);
-              const farm = farms.find(f => f.id === m.farmId);
-              return (
-                <div key={m.id} className="border border-border rounded-md overflow-hidden bg-card">
-                  <img src={m.dataUrl} alt={m.name} className="w-full h-32 object-cover" />
-                  <div className="p-2 space-y-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-xs font-semibold truncate">{m.name}</p>
-                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={async () => { await mapsDb.remove(m.id); await onChange(); }}>
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </div>
-                    <div className="flex flex-wrap gap-1">
-                      <Badge variant="secondary" className="text-[10px]">{LAYER_LABEL[m.layerType]}</Badge>
-                      {m.year && <Badge variant="outline" className="text-[10px]">{m.year}</Badge>}
-                    </div>
-                    <p className="text-[10px] text-muted-foreground truncate">{farm?.name} / {field?.name}</p>
-                  </div>
+          <div className="space-y-4 max-h-[560px] overflow-auto pr-1">
+            {groupedMaps.map(({ farm, groups }) => (
+              <div key={farm?.id ?? 'sem-fazenda'} className="space-y-2">
+                <div className="flex items-center gap-2 sticky top-0 bg-card/95 backdrop-blur py-1 z-10">
+                  <Tractor className="h-3.5 w-3.5 text-primary" />
+                  <h4 className="text-xs font-semibold">{farm?.name ?? 'Fazenda removida'}</h4>
+                  <Badge variant="outline" className="text-[10px]">
+                    {groups.reduce((a, g) => a + g.items.length, 0)} mapa(s)
+                  </Badge>
                 </div>
-              );
-            })}
-            {maps.length === 0 && <p className="col-span-2 text-xs text-muted-foreground py-6 text-center">Nenhum mapa importado ainda.</p>}
+                {groups.map(({ field, items }) => (
+                  <div key={field?.id ?? 'sem-talhao'} className="rounded-md border border-border/60 p-2 bg-muted/30">
+                    <div className="flex items-center gap-2 mb-2">
+                      <MapIcon className="h-3 w-3 text-muted-foreground" />
+                      <p className="text-[11px] font-medium">{field?.name ?? 'Talhão removido'}</p>
+                      <Badge variant="secondary" className="text-[10px]">{items.length}</Badge>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {items.map(m => (
+                        <div key={m.id} className="border border-border rounded-md overflow-hidden bg-card">
+                          <img src={m.dataUrl} alt={m.name} className="w-full h-28 object-cover" />
+                          <div className="p-2 space-y-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-xs font-semibold truncate">{m.name}</p>
+                              <Button variant="ghost" size="icon" className="h-6 w-6"
+                                onClick={async () => { await mapsDb.remove(m.id); await onChange(); }}>
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              <Badge variant="secondary" className="text-[10px]">{LAYER_LABEL[m.layerType]}</Badge>
+                              {m.year && <Badge variant="outline" className="text-[10px]">{m.year}</Badge>}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ))}
+            {groupedMaps.length === 0 && (
+              <p className="text-xs text-muted-foreground py-6 text-center">
+                {maps.length === 0 ? 'Nenhum mapa importado ainda.' : 'Nenhum mapa para o filtro selecionado.'}
+              </p>
+            )}
           </div>
         </CardContent>
       </Card>
