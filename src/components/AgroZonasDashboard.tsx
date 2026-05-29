@@ -14,6 +14,7 @@ import {
   type MapLayerType, type ManagementZone,
 } from '@/lib/zonasStorage';
 import { loadSoilData, type SoilRecord } from '@/lib/parseXlsx';
+import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
 
 export function AgroZonasDashboard() {
@@ -58,7 +59,7 @@ export function AgroZonasDashboard() {
           </TabsList>
 
           <TabsContent value="cadastros" className="space-y-4">
-            <CadastrosTab farms={farms} fields={fields} onChange={refresh} />
+            <CadastrosTab farms={farms} fields={fields} soil={soil} onChange={refresh} />
           </TabsContent>
 
           <TabsContent value="mapas" className="space-y-4">
@@ -78,104 +79,214 @@ export function AgroZonasDashboard() {
   );
 }
 
-/* ---------- Tab: Cadastros ---------- */
-function CadastrosTab({ farms, fields, onChange }: { farms: Farm[]; fields: Field[]; onChange: () => void }) {
-  const [fName, setFName] = useState('');
-  const [fCity, setFCity] = useState('');
-  const [fState, setFState] = useState('');
+/* ---------- Tab: Cadastros (importa da Fertilidade) ---------- */
+function CadastrosTab({
+  farms, fields, soil, onChange,
+}: { farms: Farm[]; fields: Field[]; soil: SoilRecord[]; onChange: () => void }) {
+  const [produtor, setProdutor] = useState<string>('');
+  const [selectedFazendas, setSelectedFazendas] = useState<Set<string>>(new Set());
+  const [selectedCampos, setSelectedCampos] = useState<Set<string>>(new Set()); // key: fazenda||campo
 
-  const [tFarm, setTFarm] = useState<string>('');
-  const [tName, setTName] = useState('');
-  const [tArea, setTArea] = useState('');
-  const [tSoil, setTSoil] = useState<string>('');
+  const produtores = useMemo(
+    () => Array.from(new Set(soil.map(r => r.produtor).filter(Boolean))).sort(),
+    [soil]
+  );
+
+  const fazendasDoProdutor = useMemo(() => {
+    if (!produtor) return [] as string[];
+    return Array.from(new Set(
+      soil.filter(r => r.produtor === produtor).map(r => r.fazenda).filter(Boolean)
+    )).sort();
+  }, [soil, produtor]);
+
+  const camposPorFazenda = useMemo(() => {
+    const map = new Map<string, string[]>();
+    if (!produtor) return map;
+    for (const r of soil) {
+      if (r.produtor !== produtor || !r.fazenda || !r.campo) continue;
+      if (!selectedFazendas.has(r.fazenda)) continue;
+      const arr = map.get(r.fazenda) ?? [];
+      if (!arr.includes(r.campo)) arr.push(r.campo);
+      map.set(r.fazenda, arr);
+    }
+    for (const arr of map.values()) arr.sort();
+    return map;
+  }, [soil, produtor, selectedFazendas]);
+
+  const toggleFazenda = (faz: string) => {
+    const next = new Set(selectedFazendas);
+    if (next.has(faz)) next.delete(faz); else next.add(faz);
+    setSelectedFazendas(next);
+  };
+  const toggleCampo = (faz: string, campo: string) => {
+    const k = `${faz}||${campo}`;
+    const next = new Set(selectedCampos);
+    if (next.has(k)) next.delete(k); else next.add(k);
+    setSelectedCampos(next);
+  };
+
+  // Dedupe key stored in Farm.notes so we don't recreate farms already imported.
+  const farmKey = (prod: string, faz: string) => `tesa:${prod}::${faz}`;
+
+  function importarSelecionados() {
+    if (!produtor) return toast.error('Selecione um produtor (cliente)');
+    if (selectedFazendas.size === 0) return toast.error('Selecione ao menos uma fazenda');
+
+    let createdFarms = 0;
+    let createdFields = 0;
+
+    // Ensure farms exist
+    const farmIdByFaz = new Map<string, string>();
+    for (const faz of selectedFazendas) {
+      const key = farmKey(produtor, faz);
+      let farm = farms.find(f => f.notes === key) ?? farmsRepo.list().find(f => f.notes === key);
+      if (!farm) {
+        farm = farmsRepo.create({ name: `${faz}`, notes: key });
+        createdFarms++;
+      }
+      farmIdByFaz.set(faz, farm.id);
+    }
+
+    // Create fields (only those checked, otherwise all campos of selected fazenda)
+    const allFields = fieldsRepo.list();
+    for (const faz of selectedFazendas) {
+      const farmId = farmIdByFaz.get(faz)!;
+      const allCampos = Array.from(new Set(
+        soil.filter(r => r.produtor === produtor && r.fazenda === faz && r.campo).map(r => r.campo)
+      ));
+      const camposToAdd = allCampos.filter(c =>
+        selectedCampos.size === 0 ? true : selectedCampos.has(`${faz}||${c}`)
+      );
+      for (const campo of camposToAdd) {
+        const exists = allFields.some(f => f.farmId === farmId && f.name === campo);
+        if (exists) continue;
+        fieldsRepo.create({ farmId, name: campo });
+        createdFields++;
+      }
+    }
+
+    toast.success(`Importado: ${createdFarms} fazenda(s) e ${createdFields} talhão(ões)`);
+    setSelectedFazendas(new Set());
+    setSelectedCampos(new Set());
+    onChange();
+  }
 
   return (
     <div className="grid lg:grid-cols-2 gap-4">
       <Card>
-        <CardHeader><CardTitle className="text-sm">Nova fazenda</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle className="text-sm">Importar fazendas e talhões da Fertilidade do Solo</CardTitle>
+        </CardHeader>
         <CardContent className="space-y-3">
-          <div className="grid grid-cols-2 gap-2">
-            <div className="col-span-2"><Label>Nome</Label><Input value={fName} onChange={e => setFName(e.target.value)} /></div>
-            <div><Label>Cidade</Label><Input value={fCity} onChange={e => setFCity(e.target.value)} /></div>
-            <div><Label>UF</Label><Input value={fState} onChange={e => setFState(e.target.value)} maxLength={2} /></div>
+          <div>
+            <Label>Cliente / Produtor</Label>
+            <Select value={produtor} onValueChange={(v) => { setProdutor(v); setSelectedFazendas(new Set()); setSelectedCampos(new Set()); }}>
+              <SelectTrigger><SelectValue placeholder={produtores.length ? 'Selecione um produtor' : 'Carregando dados de fertilidade...'} /></SelectTrigger>
+              <SelectContent className="max-h-72">
+                {produtores.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              {produtores.length} produtores disponíveis a partir dos dados importados.
+            </p>
           </div>
-          <Button
-            size="sm"
-            onClick={() => {
-              if (!fName.trim()) return toast.error('Informe o nome da fazenda');
-              farmsRepo.create({ name: fName.trim(), city: fCity.trim() || undefined, state: fState.trim().toUpperCase() || undefined });
-              setFName(''); setFCity(''); setFState('');
-              toast.success('Fazenda cadastrada');
-              onChange();
-            }}
-          >Cadastrar fazenda</Button>
 
-          <div className="pt-2">
-            <p className="text-xs font-semibold mb-2">Cadastradas ({farms.length})</p>
-            <ul className="divide-y divide-border max-h-64 overflow-auto">
-              {farms.map(f => (
-                <li key={f.id} className="flex items-center justify-between py-2 text-sm">
-                  <span><strong>{f.name}</strong> <span className="text-muted-foreground">{f.city}{f.city && f.state ? ', ' : ''}{f.state}</span></span>
-                  <Button variant="ghost" size="icon" onClick={() => { farmsRepo.remove(f.id); onChange(); }}><Trash2 className="h-3.5 w-3.5" /></Button>
-                </li>
-              ))}
-              {farms.length === 0 && <li className="text-xs text-muted-foreground py-3">Nenhuma fazenda.</li>}
-            </ul>
-          </div>
+          {produtor && (
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <Label>Fazendas de {produtor}</Label>
+                <button
+                  type="button"
+                  className="text-[11px] text-primary hover:underline"
+                  onClick={() => setSelectedFazendas(
+                    selectedFazendas.size === fazendasDoProdutor.length ? new Set() : new Set(fazendasDoProdutor)
+                  )}
+                >
+                  {selectedFazendas.size === fazendasDoProdutor.length ? 'Limpar' : 'Selecionar todas'}
+                </button>
+              </div>
+              <div className="border border-border rounded-md p-2 max-h-48 overflow-auto space-y-1">
+                {fazendasDoProdutor.map(faz => (
+                  <label key={faz} className="flex items-center gap-2 text-sm cursor-pointer">
+                    <Checkbox checked={selectedFazendas.has(faz)} onCheckedChange={() => toggleFazenda(faz)} />
+                    <span>{faz}</span>
+                  </label>
+                ))}
+                {fazendasDoProdutor.length === 0 && <p className="text-xs text-muted-foreground">Sem fazendas para este produtor.</p>}
+              </div>
+            </div>
+          )}
+
+          {selectedFazendas.size > 0 && (
+            <div>
+              <Label>Talhões (opcional — deixe vazio para importar todos)</Label>
+              <div className="border border-border rounded-md p-2 max-h-56 overflow-auto space-y-2">
+                {Array.from(selectedFazendas).sort().map(faz => {
+                  const campos = camposPorFazenda.get(faz) ?? [];
+                  return (
+                    <div key={faz}>
+                      <p className="text-xs font-semibold mb-1">{faz}</p>
+                      <div className="grid grid-cols-2 gap-1 pl-2">
+                        {campos.map(c => {
+                          const k = `${faz}||${c}`;
+                          return (
+                            <label key={k} className="flex items-center gap-2 text-xs cursor-pointer">
+                              <Checkbox checked={selectedCampos.has(k)} onCheckedChange={() => toggleCampo(faz, c)} />
+                              <span className="truncate">{c}</span>
+                            </label>
+                          );
+                        })}
+                        {campos.length === 0 && <p className="text-[11px] text-muted-foreground">—</p>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <Button size="sm" onClick={importarSelecionados} disabled={!produtor || selectedFazendas.size === 0}>
+            Importar selecionados
+          </Button>
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader><CardTitle className="text-sm">Novo talhão</CardTitle></CardHeader>
-        <CardContent className="space-y-3">
-          <div>
-            <Label>Fazenda</Label>
-            <Select value={tFarm} onValueChange={setTFarm}>
-              <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
-              <SelectContent>{farms.map(f => <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="col-span-2"><Label>Nome do talhão</Label><Input value={tName} onChange={e => setTName(e.target.value)} /></div>
-            <div><Label>Área (ha)</Label><Input type="number" value={tArea} onChange={e => setTArea(e.target.value)} /></div>
-            <div>
-              <Label>Tipo de solo</Label>
-              <Select value={tSoil} onValueChange={setTSoil}>
-                <SelectTrigger><SelectValue placeholder="—" /></SelectTrigger>
-                <SelectContent>
-                  {['Argiloso', 'Arenoso', 'Siltoso', 'Franco', 'Franco-argiloso', 'Franco-arenoso'].map(s =>
-                    <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <Button
-            size="sm"
-            onClick={() => {
-              if (!tFarm) return toast.error('Selecione a fazenda');
-              if (!tName.trim()) return toast.error('Informe o nome do talhão');
-              fieldsRepo.create({ farmId: tFarm, name: tName.trim(), areaHa: tArea ? Number(tArea) : undefined, soilType: tSoil || undefined });
-              setTName(''); setTArea(''); setTSoil('');
-              toast.success('Talhão cadastrado');
-              onChange();
-            }}
-          >Cadastrar talhão</Button>
+        <CardHeader><CardTitle className="text-sm">Cadastrados</CardTitle></CardHeader>
+        <CardContent>
+          <p className="text-xs font-semibold mb-2">Fazendas ({farms.length})</p>
+          <ul className="divide-y divide-border max-h-40 overflow-auto mb-3">
+            {farms.map(f => (
+              <li key={f.id} className="flex items-center justify-between py-2 text-sm">
+                <span>
+                  <strong>{f.name}</strong>{' '}
+                  {f.notes?.startsWith('tesa:') && (
+                    <span className="text-[10px] text-muted-foreground">· {f.notes.replace('tesa:', '').split('::')[0]}</span>
+                  )}
+                </span>
+                <Button variant="ghost" size="icon" onClick={() => { farmsRepo.remove(f.id); onChange(); }}>
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </li>
+            ))}
+            {farms.length === 0 && <li className="text-xs text-muted-foreground py-3">Nenhuma fazenda importada.</li>}
+          </ul>
 
-          <div className="pt-2">
-            <p className="text-xs font-semibold mb-2">Cadastrados ({fields.length})</p>
-            <ul className="divide-y divide-border max-h-64 overflow-auto">
-              {fields.map(f => {
-                const farm = farms.find(x => x.id === f.farmId);
-                return (
-                  <li key={f.id} className="flex items-center justify-between py-2 text-sm">
-                    <span><strong>{f.name}</strong> <span className="text-muted-foreground">· {farm?.name ?? '—'} {f.areaHa ? `· ${f.areaHa} ha` : ''} {f.soilType ? `· ${f.soilType}` : ''}</span></span>
-                    <Button variant="ghost" size="icon" onClick={() => { fieldsRepo.remove(f.id); onChange(); }}><Trash2 className="h-3.5 w-3.5" /></Button>
-                  </li>
-                );
-              })}
-              {fields.length === 0 && <li className="text-xs text-muted-foreground py-3">Nenhum talhão.</li>}
-            </ul>
-          </div>
+          <p className="text-xs font-semibold mb-2">Talhões ({fields.length})</p>
+          <ul className="divide-y divide-border max-h-56 overflow-auto">
+            {fields.map(f => {
+              const farm = farms.find(x => x.id === f.farmId);
+              return (
+                <li key={f.id} className="flex items-center justify-between py-2 text-sm">
+                  <span><strong>{f.name}</strong> <span className="text-muted-foreground">· {farm?.name ?? '—'}</span></span>
+                  <Button variant="ghost" size="icon" onClick={() => { fieldsRepo.remove(f.id); onChange(); }}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </li>
+              );
+            })}
+            {fields.length === 0 && <li className="text-xs text-muted-foreground py-3">Nenhum talhão.</li>}
+          </ul>
         </CardContent>
       </Card>
     </div>
