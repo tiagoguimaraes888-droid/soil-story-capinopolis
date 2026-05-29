@@ -94,6 +94,11 @@ export const farmsRepo = {
     write(K.farms, [item, ...list]);
     return item;
   },
+  update: (id: string, patch: Partial<Omit<Farm, 'id' | 'createdAt'>>) => {
+    const list = read<Farm>(K.farms);
+    const idx = list.findIndex(f => f.id === id);
+    if (idx >= 0) { list[idx] = { ...list[idx], ...patch }; write(K.farms, list); }
+  },
   remove: (id: string) => {
     write(K.farms, read<Farm>(K.farms).filter(f => f.id !== id));
     // cascade
