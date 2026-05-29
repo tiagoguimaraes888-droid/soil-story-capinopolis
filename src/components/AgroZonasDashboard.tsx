@@ -7,7 +7,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tractor, Map as MapIcon, Layers, Image as ImageIcon, BarChart3, Sprout, Trash2, Upload, Lightbulb, AlertTriangle } from 'lucide-react';
+import { Tractor, Map as MapIcon, Layers, Image as ImageIcon, BarChart3, Sprout, Trash2, Upload, Lightbulb, AlertTriangle, Sparkles, Loader2, Download } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
 import {
   farmsRepo, fieldsRepo, zonesRepo,
   LAYER_LABEL, type Farm, type Field, type MapImage,
