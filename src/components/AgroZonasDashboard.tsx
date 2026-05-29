@@ -425,7 +425,7 @@ function MapasTab({ farms, fields, maps, onChange }: { farms: Farm[]; fields: Fi
                   <div className="p-2 space-y-1">
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-xs font-semibold truncate">{m.name}</p>
-                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { mapsRepo.remove(m.id); onChange(); }}>
+                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={async () => { await mapsDb.remove(m.id); await onChange(); }}>
                         <Trash2 className="h-3 w-3" />
                       </Button>
                     </div>
