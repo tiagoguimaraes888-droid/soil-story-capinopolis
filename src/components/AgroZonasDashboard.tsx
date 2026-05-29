@@ -14,6 +14,7 @@ import {
   type MapLayerType, type ManagementZone,
 } from '@/lib/zonasStorage';
 import { loadSoilData, type SoilRecord } from '@/lib/parseXlsx';
+import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
 
 export function AgroZonasDashboard() {
