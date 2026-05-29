@@ -46,6 +46,17 @@ const Index = () => {
                 <ClipboardList className="h-4 w-4" />
                 Controle de Amostragem
               </button>
+              <button
+                onClick={() => setActiveModule('zonas')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  activeModule === 'zonas'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                }`}
+              >
+                <Sprout className="h-4 w-4" />
+                Zonas de Manejo
+              </button>
             </nav>
 
             <div className="ml-auto">
@@ -55,13 +66,13 @@ const Index = () => {
         </div>
       </header>
 
-      {activeModule === 'fertilidade' ? (
-        <Dashboard />
-      ) : (
+      {activeModule === 'fertilidade' && <Dashboard />}
+      {activeModule === 'amostragem' && (
         <main className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8 py-6">
           <SamplingDashboard />
         </main>
       )}
+      {activeModule === 'zonas' && <AgroZonasDashboard />}
     </div>
   );
 };
