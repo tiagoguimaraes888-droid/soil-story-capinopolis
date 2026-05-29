@@ -1,1 +1,4 @@
 project_id = "ukzpslczyadrccylopye"
+
+[functions.analyze-zones]
+verify_jwt = false
