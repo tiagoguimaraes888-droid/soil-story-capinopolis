@@ -286,7 +286,7 @@ async function loadXlsxData(): Promise<SoilRecord[]> {
   const arrayBuffer = await response.arrayBuffer();
   const workbook = XLSX.read(arrayBuffer, { type: 'array' });
 
-  // Procura a aba "Base consolidada" ou a primeira com header "Cliente"
+  // Tenta primeiro o formato "Base consolidada" (com header "Cliente")
   let rows: any[][] = [];
   for (const sheetName of workbook.SheetNames) {
     const sheet = workbook.Sheets[sheetName];
@@ -294,26 +294,40 @@ async function loadXlsxData(): Promise<SoilRecord[]> {
     const headerRow = sheetRows.find(r => String(r[0] || '').trim().toLowerCase() === 'cliente');
     if (headerRow) {
       rows = sheetRows;
-      // Prefere "Base consolidada"
       if (sheetName.toLowerCase().includes('consolidad')) break;
     }
   }
 
-  if (rows.length === 0) return [];
-
-  const headerIdx = rows.findIndex(r => String(r[0] || '').trim().toLowerCase() === 'cliente');
-  if (headerIdx < 0) return [];
-
-  const headers = rows[headerIdx].map((h: any) => String(h || '').trim());
-
-  // Detecta formato wide vs long
-  const isWide = headers.some(h => WIDE_COLUMN_MAP[h] !== undefined);
-
-  if (isWide) {
-    return loadWideFormat(rows, headerIdx, headers);
+  if (rows.length > 0) {
+    const headerIdx = rows.findIndex(r => String(r[0] || '').trim().toLowerCase() === 'cliente');
+    if (headerIdx >= 0) {
+      const headers = rows[headerIdx].map((h: any) => String(h || '').trim());
+      const isWide = headers.some(h => WIDE_COLUMN_MAP[h] !== undefined);
+      if (isWide) return loadWideFormat(rows, headerIdx, headers);
+      return loadLongFormat(rows, headerIdx);
+    }
   }
-  return loadLongFormat(rows, headerIdx);
+
+  // Fallback: formato BLOCO (Relatório de Fertilidade TESA)
+  // Estrutura com cabeçalhos "Produtor:", "Ano:", "Operação:" e tabela
+  // Fazenda | Campo | atributos... — uma seção por (produtor, ano, operação).
+  const blockRecords: SoilRecord[] = [];
+  for (const sheetName of workbook.SheetNames) {
+    const sheet = workbook.Sheets[sheetName];
+    const sheetRows: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false });
+    const isBlock = sheetRows.slice(0, 500).some(r => {
+      if (!r) return false;
+      const c0 = String(r[0] ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const c1 = String(r[1] ?? '').toLowerCase();
+      return c0.startsWith('produtor') || (c0 === 'fazenda' && c1 === 'campo');
+    });
+    if (!isBlock) continue;
+    const { records } = parseBlockFormat(sheetRows);
+    blockRecords.push(...records);
+  }
+  return blockRecords;
 }
+
 
 function loadWideFormat(rows: any[][], headerIdx: number, headers: string[]): SoilRecord[] {
   // Mapeia índice da coluna -> campo do SoilRecord
