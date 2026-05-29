@@ -757,16 +757,40 @@ function AIAnalysisPanel({ fieldName, maps, fert }: { fieldName: string; maps: M
         year: m.year,
         dataUrl: await urlToDataUrl(m.dataUrl),
       })));
-      const { data, error } = await supabase.functions.invoke('analyze-zones', {
-        body: { fieldName, maps: payloadMaps, fertility: fert, mode: 'both' },
+
+      // Run analysis and image generation in PARALLEL as separate invocations
+      // to stay under the 150s edge-function idle timeout (each call is independent).
+      const analysisPromise = supabase.functions.invoke('analyze-zones', {
+        body: { fieldName, maps: payloadMaps, fertility: fert, mode: 'analysis' },
+      }).then(({ data, error }) => {
+        if (error) throw error;
+        if ((data as any)?.error) throw new Error((data as any).error);
+        setAnalysis((data as any).analysis);
+        toast.success('Análise agronômica concluída.');
+      }).catch((e: any) => {
+        toast.error(e?.message ?? 'Falha na análise agronômica.');
       });
-      if (error) throw error;
-      if ((data as any)?.error) throw new Error((data as any).error);
-      setAnalysis((data as any).analysis);
-      setZoneImage((data as any).zoneImage);
-      toast.success('Análise IA concluída.');
-    } catch (e: any) {
-      toast.error(e?.message ?? 'Falha ao analisar.');
+
+      // Image gen is the slow part: send only up to 3 maps as references.
+      const zonePromise = supabase.functions.invoke('analyze-zones', {
+        body: {
+          fieldName,
+          maps: payloadMaps.slice(0, 3),
+          fertility: fert,
+          mode: 'zone_map',
+        },
+      }).then(({ data, error }) => {
+        if (error) throw error;
+        if ((data as any)?.error) throw new Error((data as any).error);
+        if ((data as any).zoneImage) {
+          setZoneImage((data as any).zoneImage);
+          toast.success('Mapa de zonas gerado.');
+        }
+      }).catch((e: any) => {
+        toast.error(e?.message ?? 'Falha ao gerar mapa de zonas.');
+      });
+
+      await Promise.allSettled([analysisPromise, zonePromise]);
     } finally {
       setLoading(false);
     }
