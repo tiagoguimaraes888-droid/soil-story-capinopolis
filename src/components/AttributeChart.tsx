@@ -16,8 +16,11 @@ interface AttributeChartProps {
 }
 
 function formatAno(ano: string): string {
-  // Shorten year for display
-  return ano.replace('Verão ', '').replace('Safrinha ', 'S');
+  // Shorten year for display — also strips broken-encoding variants of "Verão"
+  return String(ano || '')
+    .replace(/Ver[ãa�\?o]{1,3}\s+/i, '')
+    .replace(/Safrinha\s+/i, 'S')
+    .trim();
 }
 
 export function AttributeChart({ attribute, data, years }: AttributeChartProps) {
