@@ -2,7 +2,7 @@ import * as XLSX from 'xlsx';
 import { areProbablySameName, chooseBestDisplayName, normalizeName, toCanonicalName } from './normalizeName';
 import { parseBlockFormat } from './importSoilData';
 
-export type Regiao = 'Triângulo Mineiro' | 'Paracatu';
+export type Regiao = 'Triângulo Mineiro' | 'Paracatu' | 'Noroeste de Minas';
 
 export interface SoilRecord {
   produtor: string;
@@ -61,6 +61,7 @@ export interface SoilRecord {
  */
 const CLIENT_REGIAO: Record<string, Regiao> = {
   'HARALD GERMENDORFF': 'Paracatu',
+  'TARCISIO BARINI JUNIOR': 'Noroeste de Minas',
 };
 
 function regiaoForProdutor(produtor: string): Regiao {

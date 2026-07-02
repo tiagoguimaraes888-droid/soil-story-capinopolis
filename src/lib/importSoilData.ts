@@ -36,7 +36,9 @@ function parseNum(v: any): number {
 
 function regiaoFor(produtor: string): Regiao {
   const up = produtor.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  return up.includes('HARALD') ? 'Paracatu' : 'Triângulo Mineiro';
+  if (up.includes('HARALD')) return 'Paracatu';
+  if (up.includes('TARCISIO') && up.includes('BARINI')) return 'Noroeste de Minas';
+  return 'Triângulo Mineiro';
 }
 
 function emptyRecord(produtor='', ano='', operacao='', fazenda='', campo=''): SoilRecord {
